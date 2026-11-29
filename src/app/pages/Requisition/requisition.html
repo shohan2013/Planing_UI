@@ -200,40 +200,14 @@
                 <button
                   *menuPermission="PermissionAction.Update"
                   type="button"
-                  class="action-btn btn-edit"
+                  class="action-btn"
+                  [ngClass]="item.IsEditable ? 'btn-edit' : 'btn-request'"
                   [attr.title]="item.IsEditable ? 'Edit' : 'Request Change'"
                   [attr.aria-label]="item.IsEditable ? 'Edit requisition' : 'Request a requisition change'"
                   [disabled]="deletingReqId() !== null || isClosedForEditing(item)"
                   (click)="openEditModal(item)"
                 >
-                  @if (item.IsEditable) {
                   <i class="fa-regular fa-pen-to-square" aria-hidden="true"></i>
-                  } @else {
-
-                    
-
-                    <svg xmlns="http://www.w3.org/2000/svg"
-  class="d-inline-block align-middle"
-  aria-hidden="true" width="16" height="16"
-  viewBox="0 0 24 24" fill="none"
-  stroke="currentColor" stroke-width="2.4"
-  stroke-linecap="round" stroke-linejoin="round">
-<g transform="translate(3 17) rotate(-45)">
-  <path d="M0 0 5 -2.8 H17 A2.8 2.8 0 0 1 17 2.8 H5 Z" />
-  <path d="M14 -2.8 V2.8" />
-</g>
-  <g stroke="#000000" stroke-width="2.4">
-    <circle cx="17.5" cy="17.5" r="4.2" />
-    <path d="M17.5 15.2v2.3l1.6 1" />
-  </g>
-  <g stroke="#FFFF00" stroke-width="1.8">
-    <circle cx="17.5" cy="17.5" r="4.2" />
-    <path d="M17.5 15.2v2.3l1.6 1" />
-  </g>
-</svg>
-
-
-                  }
                 </button>
 
                 <button
@@ -241,20 +215,14 @@
                   type="button"
                   class="action-btn btn-delete"
                   title="Delete"
-                  [disabled]="
-                        deletingReqId() !== null
-                      "
-                  (click)="
-                        deleteRequisition(
-                          item.ReqID
-                        )
-                      "
+                  [disabled]="deletingReqId() !== null || isClosedForEditing(item) || item.IsEditable === false"
+                  (click)="deleteRequisition(item.ReqID)"
                 >
                   @if ( deletingReqId() === item.ReqID ) {
                   <span
                     class="spinner-border spinner-border-sm"
                     aria-hidden="true"
-                  ></span>
+                  > </span>
                   } @else {
                   <i class="fa-solid fa-trash-can"></i>
                   }
