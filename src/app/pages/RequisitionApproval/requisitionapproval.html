@@ -27,14 +27,19 @@
             <div class="input-group-text">
               <i class="fa-solid fa-filter"></i>
             </div>
+
             <select
               class="form-select"
               [ngModel]="selectedUnitFilterId"
               (ngModelChange)="onUnitFilterChange($event)"
+              [disabled]="units().length === 0"
               aria-label="Unit filter"
             >
-              <option [ngValue]="null">My Unit</option>
-              <option [ngValue]="0">All Units</option>
+              <!-- <option [ngValue]="null">My Unit</option>
+              <option [ngValue]="0">All Units</option> -->
+              <option [ngValue]="null" disabled>
+                {{ units().length === 0 ? 'No Units Available' : 'Select a Unit' }}
+              </option>
               @for (unit of units(); track unit.Id) {
               <option [ngValue]="unit.Id">{{ unit.Name }}</option>
               }
@@ -74,7 +79,7 @@
               placeholder="Search Requisition Number..."
               [ngModel]="globalSearch()"
               (ngModelChange)="updateSearch($event)"
-              [disabled]="!selectedStatusCode"
+              [disabled]="!selectedStatusCode || !selectedUnitFilterId"
             />
           </div>
         </div>
@@ -109,6 +114,12 @@
           <tr>
             <td colspan="7" class="text-center py-4">
               Select a status to load requisitions.
+            </td>
+          </tr>
+          } @else if (!selectedUnitFilterId) {
+          <tr>
+            <td colspan="7" class="text-center py-4">
+              Select a unit to load requisitions.
             </td>
           </tr>
           } @else if (isLoading()) {
@@ -201,7 +212,7 @@
       </table>
     </div>
   </div>
-  @if (selectedStatusCode) {
+  @if (selectedStatusCode && selectedUnitFilterId) {
   <div class="card-footer">
     <app-pagination
       [(currentPage)]="currentPage"

@@ -64,7 +64,8 @@ export class RequisitionApproval extends ServerSideFilteredPaginatedComponent<IR
   }
 
   protected override fetchData(request: ServerQueryRequest): Observable<ServerQueryResponse<IRequisitionApprovalHeader>> {
-    if (!this.selectedStatusCode) return EMPTY;
+    // if (!this.selectedStatusCode) return EMPTY;
+    if (!this.selectedStatusCode || !this.selectedUnitFilterId) return EMPTY;
     const enroll = Number(localStorage.getItem('Enroll'));
     if (!enroll) {
       this.toastr.error('Unable to identify the current user.');
@@ -73,22 +74,38 @@ export class RequisitionApproval extends ServerSideFilteredPaginatedComponent<IR
     return this.approvalService.GetData(request, enroll, this.selectedStatusCode, this.selectedUnitFilterId, this.selectedBusinessFilterId);
   }
 
+  // onStatusChange(statusId: number): void {
+  //   this.selectedStatusId = Number(statusId);
+  //   this.currentPage.set(1);
+  //   if (this.selectedStatusCode) this.retry();
+  // }
   onStatusChange(statusId: number): void {
-    this.selectedStatusId = Number(statusId);
-    this.currentPage.set(1);
-    if (this.selectedStatusCode) this.retry();
-  }
+  this.selectedStatusId = Number(statusId);
+  this.currentPage.set(1);
+  if (this.selectedStatusCode && this.selectedUnitFilterId) this.retry();
+}
 
-  onUnitFilterChange(unitId: number | null): void {
+  // onUnitFilterChange(unitId: number | null): void {
+  //   this.cancelBusinesses$.next();
+  //   this.selectedUnitFilterId = unitId === null ? null : Number(unitId);
+  //   this.selectedBusinessFilterId = 0;
+  //   this.businesses.set([]);
+  //   this.businessesLoading.set(false);
+  //   this.currentPage.set(1);
+  //   if (this.selectedUnitFilterId !== null && this.selectedUnitFilterId > 0) {
+  //     this.loadBusinesses(this.selectedUnitFilterId);
+  //   }
+  //   if (this.selectedStatusCode) this.retry();
+  // }
+  onUnitFilterChange(unitId: number): void {
+    if (!unitId || unitId <= 0) return;
     this.cancelBusinesses$.next();
-    this.selectedUnitFilterId = unitId === null ? null : Number(unitId);
+    this.selectedUnitFilterId = Number(unitId);
     this.selectedBusinessFilterId = 0;
     this.businesses.set([]);
     this.businessesLoading.set(false);
     this.currentPage.set(1);
-    if (this.selectedUnitFilterId !== null && this.selectedUnitFilterId > 0) {
-      this.loadBusinesses(this.selectedUnitFilterId);
-    }
+    this.loadBusinesses(this.selectedUnitFilterId);
     if (this.selectedStatusCode) this.retry();
   }
 
@@ -201,17 +218,36 @@ export class RequisitionApproval extends ServerSideFilteredPaginatedComponent<IR
       });
   }
 
+  // private loadUnits(): void {
+  //   this.commonService.GetUnitList()
+  //     .pipe(takeUntil(this.destroy$))
+  //     .subscribe({
+  //       next: units => this.units.set(units),
+  //       error: () => {
+  //         this.units.set([]);
+  //         this.toastr.error('Unable to load the Unit filter.');
+  //       },
+  //     });
+  // }
+
   private loadUnits(): void {
-    this.commonService.GetUnitList()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: units => this.units.set(units),
-        error: () => {
-          this.units.set([]);
-          this.toastr.error('Unable to load the Unit filter.');
-        },
-      });
-  }
+  this.commonService.GetUnitList()
+    .pipe(takeUntil(this.destroy$))
+    .subscribe({
+      next: units => {
+        this.units.set(units);
+        if (units.length === 1) {
+          this.onUnitFilterChange(units[0].Id);
+        }
+      },
+      error: () => {
+        this.units.set([]);
+        this.toastr.error('Unable to load the Unit filter.');
+      },
+    });
+}
+
+
 
   private loadBusinesses(unitId: number): void {
     this.businessesLoading.set(true);
