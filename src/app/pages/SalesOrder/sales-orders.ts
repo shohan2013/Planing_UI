@@ -46,7 +46,7 @@ export class DeliveryOrders
   units: IUnit[];
   businesses: IBusiness[];
   workTypes: { Id: number; Code: string; Name: string }[] = [];
-  selectedWorkTypeId = 1;
+  selectedWorkTypeId = 0;
   selectedUnitId: Number = 0;
   selectedBusinessId: Number = 0;
   selectedDeliveryOrders = signal<IDeliveryOrder[]>([]);
@@ -75,25 +75,20 @@ export class DeliveryOrders
   }
 
   ngOnInit(): void {
-    //super.ngOnInit();
+    this.GetWorkTypes();
     this.GetBusinessList();
     this.GetUnitList();
-    this.GetWorkTypes();
   }
 
   protected override fetchData(
     request: ServerQueryRequest,
   ): Observable<ServerQueryResponse<IDeliveryOrder>> {
-    const workTypeCode =
-      this.workTypes.find((type) => type.Id === this.selectedWorkTypeId)
-        ?.Code ?? 'DO';
-
     return this.deliveryOrderService
       .GetDeliverOrders(
         request,
         this.selectedUnitId,
         this.selectedBusinessId,
-        workTypeCode,
+        this.selectedWorkTypeId,
       )
 
       .pipe(
@@ -135,8 +130,9 @@ export class DeliveryOrders
       .getWorkTypes()
       .pipe(takeUntil(this.destroy$))
       .subscribe((data) => {
-        console.log('Work Types:', data);
+        //console.log('Work Types:', data);
         this.workTypes = data;
+        this.selectedWorkTypeId = data[0].Id;
       });
   }
 
@@ -438,7 +434,10 @@ export class DeliveryOrders
   }
 
   /** Reads the backend message from an error response (IApiResponse body or plain text). */
-  private getApiErrorMessage(error: HttpErrorResponse, fallback: string): string {
+  private getApiErrorMessage(
+    error: HttpErrorResponse,
+    fallback: string,
+  ): string {
     const body = error?.error;
     if (typeof body === 'string' && body.trim()) {
       return body;
@@ -484,8 +483,7 @@ export class DeliveryOrders
 
     const unitId = this.units?.find((unit) => unit.Name === a.Unit)?.Id;
     const businessIdOf = (order: IDeliveryOrder) =>
-      this.businesses?.find((business) => business.Name === order.Business)
-        ?.Id;
+      this.businesses?.find((business) => business.Name === order.Business)?.Id;
     const businessA = businessIdOf(a);
     const businessB = businessIdOf(b);
 
