@@ -22,19 +22,22 @@ import { IApiResponse } from '../../model/Response/ApiResponse';
 export class DeliveryOrderService {
   constructor(private http: HttpClient) {}
 
-
-
-  GetDeliverOrders(request: ServerQueryRequest, unitId: Number, BusinessesId: Number, workTypeCode: string,) : Observable<ServerQueryResponse<IDeliveryOrder>> 
-  {
+  GetDeliverOrders(
+    request: ServerQueryRequest,
+    unitId: Number,
+    BusinessesId: Number,
+    workTypeId: number,
+  ): Observable<ServerQueryResponse<IDeliveryOrder>> {
     return this.http.get<ServerQueryResponse<IDeliveryOrder>>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrders}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}&WorkTypeCode=${workTypeCode}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrders}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}&WorkTypeId=${workTypeId}`,
     );
   }
 
-
-
   /** GET SalesOrderLanding/GetDOHeaderData/{SOID}?WorkTypeCode= */
-  GetDeliveryOrderHeader(SOID: Number, workTypeCode: string): Observable<IDeliveryOrder | null> {
+  GetDeliveryOrderHeader(
+    SOID: Number,
+    workTypeCode: string,
+  ): Observable<IDeliveryOrder | null> {
     return this.http
       .get<any>(
         `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrderHeader}/${SOID}?WorkTypeCode=${workTypeCode}`,
@@ -49,7 +52,10 @@ export class DeliveryOrderService {
       );
   }
 
-  GetDeliveryOrdersDetails(SOID: Number, workTypeCode: string): Observable<IDeliveryOrderLine[]> {
+  GetDeliveryOrdersDetails(
+    SOID: Number,
+    workTypeCode: string,
+  ): Observable<IDeliveryOrderLine[]> {
     return this.http.get<IDeliveryOrderLine[]>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrderLine}/${SOID}?WorkTypeCode=${workTypeCode}`,
     );
@@ -73,9 +79,7 @@ export class DeliveryOrderService {
   }
 
   /** POST MergeDeliveryOrder/PreviewMerge, same body as MergeDOs, nothing is saved. */
-  PreviewMerge(
-    request: IMergeDeliveryOrderRequest,
-  ): Observable<IMergePreview> {
+  PreviewMerge(request: IMergeDeliveryOrderRequest): Observable<IMergePreview> {
     return this.http.post<IMergePreview>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.MergePreview}`,
       request,
