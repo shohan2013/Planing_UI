@@ -82,8 +82,10 @@ export class CommonService {
   }
 
   GetUnitList(): Observable<IUnit[]> {
+    const enroll = Number(localStorage.getItem('Enroll'));
     return this.http.get<IUnit[]>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.units}`,
+      { params: { enroll } }
     );
   }
 
