@@ -37,6 +37,7 @@ import { IPlannerUoM } from '../../model/Common/UOM/PlannerUoM';
   providedIn: 'root',
 })
 export class CommonService {
+  private readonly enroll = Number(localStorage.getItem('Enroll'));
   constructor(private http: HttpClient) {}
 
   GetEmpData(enroll: string): Observable<IEmpViewInfo[]> {
@@ -252,13 +253,13 @@ export class CommonService {
 
   getActiveRoles(): Observable<IActiveRole[]> {
     return this.http.get<IActiveRole[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.activeRoles}`
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.activeRoles}`,
     );
   }
 
   getWorkTypes(): Observable<IWorkType[]> {
     return this.http.get<IWorkType[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.WorkType}`
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.WorkType}?Enroll=${this.enroll}`,
     );
   }
 
