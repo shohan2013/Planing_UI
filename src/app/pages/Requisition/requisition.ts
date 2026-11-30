@@ -3,7 +3,7 @@ import { Component, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { ToastrService } from 'ngx-toastr';
-import { Observable, Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, takeUntil, of } from 'rxjs';
 
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
 import { IDropdownBind } from 'src/app/core/model/Common/dropdown-bind';
@@ -46,7 +46,7 @@ export class Requisition
   readonly PermissionAction = PermissionAction;  /////
   readonly DocumentStatusId = DocumentStatusId;
 
-  selectedUnitFilterId = 0;
+  selectedUnitFilterId: number | null = null;
   selectedBusinessFilterId = 0;
 
   readonly units = signal<IUnit[]>([]);
@@ -75,9 +75,17 @@ export class Requisition
     this.loadDocumentStatuses();
   }
 
-  protected override fetchData(
-    request: ServerQueryRequest,
-  ): Observable<ServerQueryResponse<IViewRequisitionHeader>> {
+  protected override fetchData( request: ServerQueryRequest, ): Observable<ServerQueryResponse<IViewRequisitionHeader>> {
+    if (this.selectedUnitFilterId === null || this.selectedUnitFilterId <= 0) {
+      return of({
+        Data: [],
+        Total: 0,
+        Page: this.currentPage(),
+        PageSize: this.pageSize(),
+        TotalPages: 0
+      });
+    }
+
     return this.requisitionService.GetRequisition(
       request,
       this.selectedUnitFilterId,
@@ -85,14 +93,15 @@ export class Requisition
     );
   }
 
-  onUnitFilterChange(unitId: number): void {
-    this.selectedUnitFilterId = Number(unitId);
+  onUnitFilterChange(unitId: number | null): void {
+    this.selectedUnitFilterId = Number(unitId) > 0 ? Number(unitId) : null;
     this.selectedBusinessFilterId = 0;
 
     this.businesses.set([]);
+    this.businessesLoading.set(false);
     this.currentPage.set(1);
 
-    if (this.selectedUnitFilterId > 0) {
+    if (this.selectedUnitFilterId !== null) {
       this.loadBusinesses(this.selectedUnitFilterId);
     }
 
@@ -231,7 +240,12 @@ export class Requisition
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (units) => {
-          this.units.set(units);
+          const validUnits = units.filter(unit => Number(unit.Id) > 0);
+          this.units.set(validUnits);
+
+          if (validUnits.length === 1) {
+            this.onUnitFilterChange(validUnits[0].Id);
+          }
         },
         error: () => {
           this.units.set([]);
