@@ -72,6 +72,7 @@ export class RequisitionApprovalViewModalComponent implements OnInit {
 
   getDocStatusClass(docStatusId: number): string {
     const name = this.getDocStatusName(docStatusId).trim().toLowerCase();
+    if (name === 'acknowledged') return 'approve';
     return ['pending', 'approve', 'reject', 'complete'].includes(name) ? name : '';
   }
 

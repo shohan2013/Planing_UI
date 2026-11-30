@@ -91,15 +91,7 @@
       </div>
     </div>
 
-    @if (selectedUnitFilterId === null) {
-      <div class="text-center py-5">
-        <i class="fa-solid fa-filter fa-3x text-secondary mb-3"></i>
-        <h6>Please select a unit to view requisitions.</h6>
-      </div>
-    } 
-    @else {
-
-      @if (error()) {
+    @if (selectedUnitFilterId !== null && error()) {
       <div
         class="alert alert-danger d-flex justify-content-between align-items-center"
       >
@@ -128,7 +120,14 @@
           </thead>
 
           <tbody>
-            @if (isLoading()) {
+            @if (selectedUnitFilterId === null) {
+              <tr>
+                <td colspan="8" class="text-center py-4">
+                  Select a unit to load requisitions.
+                </td>
+              </tr>
+            }
+            @else if (isLoading()) {
             <tr>
               <td colspan="8" class="text-center py-4">
                 <span
@@ -141,7 +140,7 @@
             </tr>
             } @else if ( paginatedItems().length === 0 ) {
             <tr>
-              <td colspan="9" class="text-center py-4">
+              <td colspan="8" class="text-center py-4">
                 <i class="fas fa-folder-open fa-4x text-secondary mb-3"></i>
 
                 <br />
@@ -239,7 +238,6 @@
           </tbody>
         </table>
       </div>
-    }
   </div>
 
   @if (selectedUnitFilterId !== null) {
