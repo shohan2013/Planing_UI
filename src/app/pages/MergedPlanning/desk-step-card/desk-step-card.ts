@@ -1,6 +1,5 @@
 import {
   Component,
-  ElementRef,
   EventEmitter,
   Input,
   OnChanges,
@@ -13,6 +12,8 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
+
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 import { IProcessStepInput } from 'src/app/core/model/MergedPlanning/planning-processes-model';
 import { IMachine } from 'src/app/core/model/Common/Machine/machine';
@@ -40,7 +41,7 @@ export type DeskStepPatch = Partial<Pick<IProcessStepInput, 'startDate' | 'endDa
 @Component({
   selector: 'app-desk-step-card',
   standalone: true,
-  imports: [FormsModule, NgSelectModule],
+  imports: [FormsModule, NgSelectModule, DateTimeInput],
   templateUrl: './desk-step-card.html',
   styleUrl: './desk-step-card.scss',
   providers: [MachineAvailability],
@@ -48,7 +49,7 @@ export type DeskStepPatch = Partial<Pick<IProcessStepInput, 'startDate' | 'endDa
 export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost {
   private readonly machineAvailability = inject(MachineAvailability);
 
-  @ViewChild('startDateInput') private startDateInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('startDateInput') private startDateInput?: DateTimeInput;
   @ViewChild('machineSelect') private machineSelect?: NgSelectComponent;
 
   @Input({ required: true }) step!: IProcessStepInput;
@@ -128,7 +129,12 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
 
   /** "Schedule": the selected machines' schedule (one request for all of them). */
   openScheduleDialog(): void {
-    this.machineAvailability.openScheduleDialog(this.machineIds, this.currentSlot);
+    this.machineAvailability.openScheduleDialog(
+      this.machineIds,
+      this.currentSlot,
+      null,
+      this.step.startDate || null,
+    );
   }
 
   get allocatedTimeBreakdown(): {
@@ -188,7 +194,7 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
       this.setMachines(this.machinesWithoutBusy());
       this.machineSelect?.focus();
     } else {
-      this.startDateInput?.nativeElement.focus();
+      this.startDateInput?.focus();
     }
   }
 

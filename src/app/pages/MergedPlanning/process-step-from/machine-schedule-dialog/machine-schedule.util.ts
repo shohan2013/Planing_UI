@@ -143,9 +143,13 @@ export interface IScheduleSummary {
   openFrom: number;
   jobs: IScheduledJobView[];
   busy: IInterval[];
+  /**
+   * Booked / free time inside the header's From -> To: the entered start -> end; with only
+   * a start, from -> now; with no start, now -> the last planned job.
+   */
   bookedMs: number;
   freeMs: number;
-  /** 0..100, booked share of from -> last planned job. */
+  /** 0..100, booked share of that same window. */
   loadPct: number;
   /** Free gaps between from and the last planned job. */
   freeSlots: IInterval[];
@@ -193,11 +197,19 @@ export function buildSummary(
     jobs.map((j) => ({ start: j.start, end: j.end })),
   );
   const lastEnd = busy.length ? Math.max(from, busy[busy.length - 1].end) : from;
-  const windowMs = lastEnd - from;
-  const bookedMs = busy.reduce(
-    (sum, b) => sum + overlapMs(b, { start: from, end: lastEnd }),
-    0,
-  );
+  // KPI window (booked / free / load), matching the header's From -> To:
+  //  - start and end entered: exactly that From -> To (`from` itself is midnight of the
+  //    start day, for fetching / the timeline);
+  //  - only a start entered: `from` -> now (falls back to the last planned job when the
+  //    start is still in the future);
+  //  - no start: now -> the last planned job.
+  const kpi: IInterval =
+    slot ??
+    (s !== null && now > from
+      ? { start: from, end: now }
+      : { start: from, end: lastEnd });
+  const windowMs = kpi.end - kpi.start;
+  const bookedMs = busy.reduce((sum, b) => sum + overlapMs(b, kpi), 0);
   const conflicts = jobs.filter((j) => j.conflictMs > 0);
 
   return {

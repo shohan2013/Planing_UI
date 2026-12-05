@@ -20,6 +20,7 @@ import {
   formatDuration,
   overlapMs,
   parseLocal,
+  startOfDay,
   toLocalInput,
 } from './machine-schedule.util';
 
@@ -87,29 +88,47 @@ export class MachineScheduleDialog {
     const from = this.from();
     const s = parseLocal(ctx?.slotStart);
     const e = parseLocal(ctx?.slotEnd);
-    const slot = s !== null && e !== null && e > s ? { start: s, end: e } : null;
+    const slot =
+      s !== null && e !== null && e > s ? { start: s, end: e } : null;
     return this.machines().map((machine) => {
       const jobs = this.allJobs()
         .filter((j) => j.MachineId === machine.Id)
-        .map((j) => ({ start: parseLocal(j.StartDate), end: parseLocal(j.EndDate) }))
+        .map((j) => ({
+          start: parseLocal(j.StartDate),
+          end: parseLocal(j.EndDate),
+        }))
         .filter((j) => j.start !== null && j.end !== null && j.end > from);
       return {
         machine,
         jobCount: jobs.length,
-        conflictCount: slot ? jobs.filter((j) => overlapMs(slot, j) > 0).length : 0,
+        conflictCount: slot
+          ? jobs.filter((j) => overlapMs(slot, j) > 0).length
+          : 0,
       };
     });
   });
   /** "Now" is fixed when the schedule loads, so every figure uses the same instant. */
   readonly now = signal(Date.now());
   /**
-   * Start of the schedule window: the card's requested start date/time (jobs
-   * are fetched and shown from there), or `now` when no start is set.
+   * Start of the schedule window: midnight of the card's requested start date
+   * (only the date is used, so that whole day's schedule is fetched and shown),
+   * or `now` when no start is set.
    */
-  readonly from = computed(() => parseLocal(this.context()?.slotStart) ?? this.now());
+  readonly from = computed(() => {
+    const start = parseLocal(this.context()?.slotStart);
+    return start !== null ? startOfDay(start) : this.now();
+  });
+  /** The card's requested end date/time, shown in the header; null when not set. */
+  readonly to = computed(() => parseLocal(this.context()?.slotEnd));
   readonly tab = signal<ScheduleTab>('jobs');
 
-  readonly hourTicks = ['00:00', '06:00', '12:00', '18:00', '24:00'];
+  readonly hourTicks = [
+    '12:00 AM',
+    '06:00 AM',
+    '12:00 PM',
+    '06:00 PM',
+    '11:59 PM',
+  ];
   readonly formatDuration = formatDuration;
 
   readonly summary = computed(() => {
@@ -122,7 +141,9 @@ export class MachineScheduleDialog {
       this.from(),
     );
   });
-  readonly timeline = computed(() => buildTimeline(this.summary(), this.isMulti() && this.isAllView()));
+  readonly timeline = computed(() =>
+    buildTimeline(this.summary(), this.isMulti() && this.isAllView()),
+  );
 
   /** Opener passes the card's machines / step / slot, then the schedule is fetched. */
   init(context: IMachineScheduleContext): void {
@@ -144,7 +165,10 @@ export class MachineScheduleDialog {
   }
 
   machineName(machineId: number): string {
-    return this.machines().find((m) => m.Id === machineId)?.Name ?? `Machine #${machineId}`;
+    return (
+      this.machines().find((m) => m.Id === machineId)?.Name ??
+      `Machine #${machineId}`
+    );
   }
 
   load(): void {
@@ -154,7 +178,7 @@ export class MachineScheduleDialog {
     this.now.set(now);
     this.loading.set(true);
     this.error.set(false);
-    // Fetch from the card's requested start date/time (`from`); the current
+    // Fetch from 00:00 of the card's requested start date (`from`); the current
     // time is only the fallback when no start is set yet.
     this.service
       .GetMachineSchedule({
@@ -174,7 +198,10 @@ export class MachineScheduleDialog {
           const hidden = new Set(ctx.hiddenJobIds ?? []);
           if (ctx.excludeJobId) hidden.add(ctx.excludeJobId);
           this.allJobs.set(
-            this.withMachine([...jobs.filter((j) => !hidden.has(j.JobId)), ...(ctx.deskJobs ?? [])]),
+            this.withMachine([
+              ...jobs.filter((j) => !hidden.has(j.JobId)),
+              ...(ctx.deskJobs ?? []),
+            ]),
           );
         },
         error: () => {
@@ -192,11 +219,13 @@ export class MachineScheduleDialog {
   private withMachine(jobs: IMachineJob[]): IMachineJob[] {
     const machines = this.machines();
     return jobs.map((job) => {
-      const machineId = job.MachineId || (machines.length === 1 ? machines[0].Id : 0);
+      const machineId =
+        job.MachineId || (machines.length === 1 ? machines[0].Id : 0);
       return {
         ...job,
         MachineId: machineId,
-        MachineName: job.MachineName || (machineId ? this.machineName(machineId) : null),
+        MachineName:
+          job.MachineName || (machineId ? this.machineName(machineId) : null),
       };
     });
   }
@@ -211,14 +240,19 @@ export class MachineScheduleDialog {
   fitInGap(gap: IInterval): IInterval | null {
     const d = this.slotDurationMs();
     if (!d) return null;
-    return gap.end - gap.start >= d ? { start: gap.start, end: gap.start + d } : null;
+    return gap.end - gap.start >= d
+      ? { start: gap.start, end: gap.start + d }
+      : null;
   }
 
   /** Picks a slot; the start is rounded up to a whole minute (inputs have minute precision). */
   use(slot: IInterval): void {
     const start = ceilMinute(slot.start);
     const end = start + (slot.end - slot.start);
-    const pick: IMachineSlotPick = { startDate: toLocalInput(start), endDate: toLocalInput(end) };
+    const pick: IMachineSlotPick = {
+      startDate: toLocalInput(start),
+      endDate: toLocalInput(end),
+    };
     this.modal.close(pick);
   }
 }

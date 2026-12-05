@@ -1,0 +1,84 @@
+<div class="date-time-input" (focusout)="onFocusOut($event)">
+  <div
+    #box
+    class="form-control form-control-sm dt-box"
+    [class.is-invalid]="invalid() || malformed()"
+    [class.dt-disabled]="disabled()"
+    [class.dt-empty]="isEmpty()"
+    role="group"
+    [attr.aria-label]="label()"
+    title="Type each part and press Enter to move to the next, or pick from the calendar."
+    (mousedown)="onBoxMouseDown($event)"
+  >
+    @for (group of shownGroups(); track group.name) {
+    <span class="dt-group" (mousedown)="onBoxMouseDown($event)">
+      @for (seg of group.segments; track seg.key; let j = $index) {
+      <input
+        #segment
+        type="text"
+        autocomplete="off"
+        class="dt-segment"
+        [class.dt-period]="seg.key === 'period'"
+        [class.dt-year]="seg.key === 'year'"
+        [class.dt-mm]="seg.key === 'month' || seg.key === 'minute'"
+        [attr.inputmode]="seg.key === 'period' ? null : 'numeric'"
+        [attr.maxlength]="seg.length"
+        [attr.aria-label]="seg.label"
+        [placeholder]="seg.placeholder"
+        [value]="values()[seg.key]"
+        [disabled]="disabled()"
+        (focus)="onSegmentFocus($event)"
+        (mouseup)="onSegmentMouseUp($event)"
+        (input)="onSegmentInput(group.offset + j, $event)"
+        (keydown)="onSegmentKeydown(group.offset + j, $event)"
+        (blur)="onSegmentBlur(group.offset + j)"
+      />
+      @if (seg.separator) {
+      <span class="dt-sep">{{ seg.separator }}</span>
+      } @else if (seg.key === 'minute') {
+      <span class="dt-gap"></span>
+      } }
+    </span>
+    }
+
+    @if (!isEmpty() && !disabled()) {
+    <button
+      type="button"
+      class="dt-clear"
+      tabindex="-1"
+      [attr.aria-label]="'Clear ' + label()"
+      [title]="'Clear ' + label()"
+      (mousedown)="$event.preventDefault()"
+      (click)="clear()"
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+    }
+  </div>
+
+  <!--
+    Hidden anchor for flatpickr: the calendar (date + time) is positioned under
+    it and driven from the micro fields above. Not focusable by Tab.
+  -->
+  <input
+    #anchor
+    type="text"
+    class="dt-anchor"
+    tabindex="-1"
+    aria-hidden="true"
+    mwlFlatpickr
+    [enableTime]="enableTime()"
+    [time24hr]="false"
+    [allowInput]="false"
+    [clickOpens]="false"
+    [disableMobile]="true"
+    [dateFormat]="calendarFormat()"
+    monthSelectorType="static"
+    [minDate]="min() || undefined"
+    [ignoredFocusElements]="[box]"
+    [disabled]="disabled()"
+    (flatpickrReady)="onCalendarReady($event)"
+    (flatpickrChange)="onCalendarChange($event)"
+    (flatpickrClose)="onCalendarClose()"
+  />
+</div>

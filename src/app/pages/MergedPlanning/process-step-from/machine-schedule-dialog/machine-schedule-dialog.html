@@ -12,14 +12,20 @@
       <span class="msd-title-sep">·</span> Schedule
     </h5>
     <p class="msd-subtitle">
-      @if (s.from !== s.now) {
-      From <strong>{{ s.from | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      } @else {
-      Now <strong>{{ s.now | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      }
-      @if (s.jobs.length) {
+      @if (s.from !== s.now) { From
+      <strong>{{ s.from | date: 'dd MMM yyyy, hh:mm a' }}</strong> } @else { Now
+      <strong>{{ s.now | date: 'dd MMM yyyy, hh:mm a' }}</strong>
+      } @if (to(); as end) {
       <i class="fa-solid fa-arrow-right-long"></i>
-      last planned job ends
+      To <strong>{{ end | date: 'dd MMM yyyy, hh:mm a' }}</strong>
+      } @else if (s.jobs.length) {
+      <i class="fa-solid fa-arrow-right-long"></i>
+      @if (s.from !== s.now) {
+      <!-- No end date: up to now (the schedule's load time), then the last job -->
+      To <strong>{{ s.now | date: 'dd MMM yyyy, hh:mm a' }}</strong>
+      <span class="msd-muted"> (now) </span>
+      <span class="msd-title-sep">·</span>
+      } last planned job ends
       <strong>{{ s.lastEnd | date: 'dd MMM yyyy, hh:mm a' }}</strong>
       } @else if (!loading() && !error()) {
       <span class="msd-muted">· nothing planned yet</span>
@@ -189,43 +195,47 @@
   </div>
 
   <div class="msd-timeline">
-    <div class="msd-axis">
-      <div></div>
-      <div class="msd-axis-ticks">
-        @for (t of hourTicks; track t) {
-        <span>{{ t }}</span>
-        }
-      </div>
-    </div>
-
-    @for (row of timeline().rows; track row.dayStart) {
-    <div class="msd-row">
-      <div class="msd-day">
-        <span class="msd-day-name"
-          >{{ row.dayStart | date: 'EEE dd MMM' }}</span
-        >
-        <span class="msd-day-caption" [class.today]="row.isToday"
-          >{{ row.caption }}</span
-        >
-      </div>
-      <div class="msd-track">
-        @for (seg of row.segments; track $index) {
-        <div
-          [class]="'msd-seg msd-seg-' + seg.kind"
-          [style.left.%]="seg.left"
-          [style.width.%]="seg.width"
-          [attr.title]="seg.title ?? null"
-        >
-          @if (seg.label) {
-          <span class="msd-seg-label">{{ seg.label }}</span>
+    <!-- All days shown (the dialog body scrolls); the hour axis sticks on top -->
+    <div class="msd-timeline-rows">
+      <div class="msd-axis">
+        <div></div>
+        <div class="msd-axis-ticks">
+          @for (t of hourTicks; track t) {
+          <span>{{ t }}</span>
           }
         </div>
-        } @if (row.nowPct !== null) {
-        <div class="msd-now" [style.left.%]="row.nowPct" title="Now"></div>
-        }
       </div>
+
+      @for (row of timeline().rows; track row.dayStart) {
+      <div class="msd-row">
+        <div class="msd-day">
+          <span class="msd-day-name"
+            >{{ row.dayStart | date: 'EEE dd MMM' }}</span
+          >
+          <span class="msd-day-caption" [class.today]="row.isToday"
+            >{{ row.caption }}</span
+          >
+        </div>
+        <div class="msd-track">
+          @for (seg of row.segments; track $index) {
+          <div
+            [class]="'msd-seg msd-seg-' + seg.kind"
+            [style.left.%]="seg.left"
+            [style.width.%]="seg.width"
+            [attr.title]="seg.title ?? null"
+          >
+            @if (seg.label) {
+            <span class="msd-seg-label">{{ seg.label }}</span>
+            }
+          </div>
+          } @if (row.nowPct !== null) {
+          <div class="msd-now" [style.left.%]="row.nowPct" title="Now"></div>
+          }
+        </div>
+      </div>
+      }
     </div>
-    } @if (timeline().truncated) {
+    @if (timeline().truncated) {
     <p class="msd-muted msd-truncated">
       Timeline shows the first 45 days; the tables list everything.
     </p>
@@ -325,8 +335,9 @@
   <div class="msd-empty">
     <i class="fa-regular fa-calendar-check"></i>
     No jobs planned on {{ isMulti() && isAllView() ? 'the selected machines' :
-    'this machine' }} from {{ s.from !== s.now ? (s.from | date: 'dd MMM, hh:mm a') : 'now' }} on — {{ isMulti() && isAllView() ? 'they are' :
-    "it's" }} free.
+    'this machine' }} from {{ s.from !== s.now ? (s.from | date: 'dd MMM, hh:mm
+    a') : 'now' }} on — {{ isMulti() && isAllView() ? 'they are' : "it's" }}
+    free.
   </div>
   } } @else {
   <div class="msd-table-wrap">

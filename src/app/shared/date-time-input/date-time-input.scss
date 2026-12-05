@@ -1,0 +1,145 @@
+:host {
+  display: block;
+}
+
+// Looks like a form-control; the micro fields sit inside it.
+.dt-box {
+  display: flex;
+  flex-wrap: wrap; // time group drops to a second line when the field is narrow
+  align-items: center;
+  gap: 2px 6px;
+  height: auto;
+  min-width: 0;
+  font-family: calibri, var(--bs-body-font-family); // project font
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: text;
+
+  &:focus-within {
+    border-color: rgba(var(--bs-primary-rgb), 0.5);
+    box-shadow: 0 0 0 0.25rem rgba(var(--bs-primary-rgb), 0.18);
+  }
+
+  &.is-invalid:focus-within {
+    border-color: var(--bs-form-invalid-border-color);
+    box-shadow: 0 0 0 0.25rem rgba(var(--bs-danger-rgb), 0.25);
+  }
+
+  &.dt-disabled {
+    border-color: #e2e5e9;
+    background-color: #eef0f2;
+    color: #8a94a6;
+    cursor: not-allowed;
+  }
+}
+
+.dt-group {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.dt-segment {
+  flex: none;
+  width: calc(2ch + 4px);
+  padding: 0 1px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  caret-color: transparent;
+
+  // Same placeholder look as every Bootstrap .form-control in the project.
+  &::placeholder {
+    color: var(--bs-secondary-color);
+    opacity: 1;
+  }
+
+  // Highlight the active part like the native field.
+  &:focus {
+    background-color: rgba(var(--bs-primary-rgb), 0.15);
+    color: var(--bs-primary);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+
+  &.dt-year {
+    width: calc(4ch + 4px);
+  }
+
+  &.dt-period {
+    width: calc(2.6ch + 4px);
+  }
+
+  // "dd", "hh", "--" and "yyyy" fit in the digit widths above; only "mm" is
+  // wider than two digits, so just that part grows a little while empty.
+  // Keeps an empty field nearly as narrow as a filled one.
+  &.dt-mm:placeholder-shown {
+    width: calc(1.65em + 4px); // mm (month, minute)
+  }
+}
+
+.dt-sep {
+  flex: none;
+  color: #6c757d;
+}
+
+// Empty field: separators take the placeholder colour so the whole
+// "dd / mm / yyyy  hh : mm --" mask reads as one placeholder.
+.dt-empty .dt-sep {
+  color: var(--bs-secondary-color);
+}
+
+// Clear (×) button, same look as the ng-select clear icon used in the project.
+.dt-clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: auto; // push to the right end of the box
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #999;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(208, 2, 27, 0.08);
+    color: #d0021b;
+  }
+}
+
+.dt-gap {
+  flex: none;
+  width: 0.5ch;
+}
+
+.date-time-input {
+  position: relative;
+}
+
+// Kept rendered (flatpickr measures it to place the calendar) but invisible,
+// along the bottom edge of the field so the calendar opens right below it.
+.dt-anchor {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
