@@ -90,7 +90,14 @@
             [searchable]="true"
             [clearable]="true"
             appendTo="body"
-          ></ng-select>
+          >
+            <ng-template ng-label-tmp let-item="item">
+              <span [title]="item.Name">{{ item.Name }}</span>
+            </ng-template>
+            <ng-template ng-option-tmp let-item="item">
+              <span [title]="item.Name">{{ item.Name }}</span>
+            </ng-template>
+          </ng-select>
           @if (!hasValidTakenQty) {
           <span class="tooltip-text"
             >Enter a valid Taken Qty to select Recipe Version and

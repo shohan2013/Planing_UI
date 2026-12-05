@@ -1,7 +1,6 @@
 import {
   Component,
   DestroyRef,
-  ElementRef,
   EventEmitter,
   Input,
   OnChanges,
@@ -16,6 +15,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
 import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
+
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 import { IProcessStepInput } from 'src/app/core/model/MergedPlanning/planning-processes-model';
 import { IBusinessFlowForPlanning } from 'src/app/core/model/Common/BusinessFlow/production-steps-model';
@@ -35,7 +36,7 @@ import {
 @Component({
   selector: 'app-process-step-from',
   standalone: true,
-  imports: [ReactiveFormsModule, CdkDragHandle, NgSelectModule],
+  imports: [ReactiveFormsModule, CdkDragHandle, NgSelectModule, DateTimeInput],
   templateUrl: './process-step-from.html',
   styleUrl: './process-step-from.scss',
   providers: [MachineAvailability],
@@ -44,7 +45,7 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
   private readonly machineAvailability = inject(MachineAvailability);
   private readonly destroyRef = inject(DestroyRef);
 
-  @ViewChild('startDateInput') private startDateInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('startDateInput') private startDateInput?: DateTimeInput;
   @ViewChild('machineSelect') private machineSelect?: NgSelectComponent;
 
   @Input() lineId!: number;
@@ -142,7 +143,12 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
    * the start / end inputs, which re-runs the availability check for every machine.
    */
   openScheduleDialog(): void {
-    this.machineAvailability.openScheduleDialog(this.machineIds, this.currentSlot);
+    this.machineAvailability.openScheduleDialog(
+      this.machineIds,
+      this.currentSlot,
+      null,
+      this.startDate || null,
+    );
   }
 
   // ---------- IMachineAvailabilityHost ----------
@@ -164,7 +170,7 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
       this.form.controls.machineIds.setValue(this.machinesWithoutBusy());
       this.machineSelect?.focus();
     } else {
-      this.startDateInput?.nativeElement.focus();
+      this.startDateInput?.focus();
     }
   }
 

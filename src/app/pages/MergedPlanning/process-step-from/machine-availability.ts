@@ -192,8 +192,15 @@ export class MachineAvailability {
    * "View schedule": the machines' jobs from now to their last planned job, fetched in one
    * request. `slot` (if complete) is checked against them; a picked slot is handed to the
    * host. `focusMachineId` opens on that machine instead of the combined view.
+   * `startDate` is the card's start input even when the slot is incomplete (no end yet):
+   * the schedule is then shown from that day instead of from now.
    */
-  openScheduleDialog(machineIds: number[], slot: IMachineSlot | null, focusMachineId: number | null = null): void {
+  openScheduleDialog(
+    machineIds: number[],
+    slot: IMachineSlot | null,
+    focusMachineId: number | null = null,
+    startDate: string | null = null,
+  ): void {
     machineIds = [...new Set((machineIds ?? []).filter((id) => !!id))];
     if (!machineIds.length || this.scheduleModal) return;
     (document.activeElement as HTMLElement | null)?.blur(); // close a native date picker
@@ -209,7 +216,7 @@ export class MachineAvailability {
       machines: this.machineRefs(machineIds),
       focusMachineId,
       stepName: this.host.stepName,
-      slotStart: slot?.startDate ?? null,
+      slotStart: slot?.startDate || startDate || null,
       slotEnd: slot?.endDate ?? null,
       excludeJobId: this.host.excludeJobId,
       hiddenJobIds: [...(this.deskJobs?.savedJobIds() ?? [])],

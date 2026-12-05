@@ -25,36 +25,31 @@
       <div class="field-start">
         <label class="form-label">Start Date &amp; Time</label>
 
-        <input
+        <app-date-time-input
           #startDateInput
-          type="datetime-local"
-          class="form-control form-control-sm"
-          [class.is-invalid]="(submitted || hasMachines) && !startDate"
           formControlName="startDate"
-          name="startDate-{{ step.Name }}"
+          label="start date & time"
+          [invalid]="(submitted || hasMachines) && !startDate"
         />
-
         @if ((submitted || hasMachines) && !startDate) {
-        <div class="invalid-feedback">Required.</div>
+        <div class="invalid-feedback d-block">Required.</div>
         }
       </div>
 
       <div class="field-end">
         <label class="form-label">End Date &amp; Time</label>
 
-        <input
-          type="datetime-local"
-          class="form-control form-control-sm"
-          [class.is-invalid]="((submitted || hasMachines) && !endDate) || (submitted && isDateRangeInvalid)"
+        <app-date-time-input
+          #endDateInput
           formControlName="endDate"
-          name="endDate-{{ step.Name }}"
+          label="end date & time"
           [min]="startDate || null"
+          [invalid]="((submitted || hasMachines) && !endDate) || (submitted && isDateRangeInvalid)"
         />
-
         @if ((submitted || hasMachines) && !endDate) {
-        <div class="invalid-feedback">Required.</div>
+        <div class="invalid-feedback d-block">Required.</div>
         } @else if (submitted && isDateRangeInvalid) {
-        <div class="invalid-feedback">
+        <div class="invalid-feedback d-block">
           End date cannot be before start date.
         </div>
         }
