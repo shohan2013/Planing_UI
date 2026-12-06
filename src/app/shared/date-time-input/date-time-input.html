@@ -78,7 +78,7 @@
     [ignoredFocusElements]="[box]"
     [disabled]="disabled()"
     (flatpickrReady)="onCalendarReady($event)"
-    (flatpickrChange)="onCalendarChange($event)"
+    (flatpickrValueUpdate)="onCalendarChange($event)"
     (flatpickrClose)="onCalendarClose()"
   />
 </div>

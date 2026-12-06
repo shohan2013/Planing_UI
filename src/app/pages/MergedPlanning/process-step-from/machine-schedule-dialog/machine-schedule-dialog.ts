@@ -18,9 +18,8 @@ import {
   buildTimeline,
   ceilMinute,
   formatDuration,
-  overlapMs,
-  parseLocal,
-  startOfDay,
+  scheduleWindowStart,
+  toJobViews,
   toLocalInput,
 } from './machine-schedule.util';
 
@@ -36,9 +35,10 @@ interface IMachinePill {
 }
 
 /**
- * Content of the NgbModal opened by "View schedule": the selected machines' jobs from now
- * to their last planned job (one request for all of them), as stats, a day-by-day
- * timeline and tables. With several machines, "All selected" combines them: a slot is
+ * Content of the NgbModal opened by "View schedule": the selected machines' jobs (one
+ * request for all of them) over full days, from the card's start day (or today) to the
+ * last planned job's day (see scheduleWindowStart / buildSummary), as stats, a
+ * day-by-day timeline and tables. With several machines, "All selected" combines them: a slot is
  * free there only when every machine is free, since they all share the step's slot. Each
  * machine can also be viewed alone. If the step card already has a slot, it is checked
  * against the schedule and the earliest free slot that fits is suggested. Closes with an
@@ -67,11 +67,31 @@ export class MachineScheduleDialog {
   readonly isMulti = computed(() => this.machines().length > 1);
   readonly isAllView = computed(() => this.view() === 'all');
 
+  /** "Now" is fixed when the schedule loads, so every figure uses the same instant. */
+  readonly now = signal(Date.now());
+  /** First day of the window (start's day, else today) and the card's slot, if complete. */
+  readonly window = computed(() => {
+    const ctx = this.context();
+    return scheduleWindowStart(ctx?.slotStart, ctx?.slotEnd, this.now());
+  });
+
+  /** Every selected machine's jobs in the window, checked against the slot. */
+  readonly allJobViews = computed(() => {
+    const { from, slot } = this.window();
+    return toJobViews(
+      this.allJobs(),
+      from,
+      this.now(),
+      slot,
+      this.context()?.excludeJobId ?? null,
+    );
+  });
+
   /** Jobs of the current view: every machine, or just the chosen one. */
-  readonly jobs = computed(() => {
+  private readonly jobs = computed(() => {
     const view = this.view();
-    const jobs = this.allJobs();
-    return view === 'all' ? jobs : jobs.filter((j) => j.MachineId === view);
+    const jobs = this.allJobViews();
+    return view === 'all' ? jobs : jobs.filter((j) => j.job.MachineId === view);
   });
 
   /** Machine shown in the title: the chosen one, or the only one. */
@@ -82,44 +102,18 @@ export class MachineScheduleDialog {
     return machines.length === 1 ? machines[0] : null;
   });
 
-  /** One pill per machine, with its upcoming jobs and clashes with the card's slot. */
+  /** One pill per machine, with its jobs in the window and clashes with the card's slot. */
   readonly pills = computed<IMachinePill[]>(() => {
-    const ctx = this.context();
-    const from = this.from();
-    const s = parseLocal(ctx?.slotStart);
-    const e = parseLocal(ctx?.slotEnd);
-    const slot =
-      s !== null && e !== null && e > s ? { start: s, end: e } : null;
+    const jobs = this.allJobViews();
     return this.machines().map((machine) => {
-      const jobs = this.allJobs()
-        .filter((j) => j.MachineId === machine.Id)
-        .map((j) => ({
-          start: parseLocal(j.StartDate),
-          end: parseLocal(j.EndDate),
-        }))
-        .filter((j) => j.start !== null && j.end !== null && j.end > from);
+      const own = jobs.filter((j) => j.job.MachineId === machine.Id);
       return {
         machine,
-        jobCount: jobs.length,
-        conflictCount: slot
-          ? jobs.filter((j) => overlapMs(slot, j) > 0).length
-          : 0,
+        jobCount: own.length,
+        conflictCount: own.filter((j) => j.conflictMs > 0).length,
       };
     });
   });
-  /** "Now" is fixed when the schedule loads, so every figure uses the same instant. */
-  readonly now = signal(Date.now());
-  /**
-   * Start of the schedule window: midnight of the card's requested start date
-   * (only the date is used, so that whole day's schedule is fetched and shown),
-   * or `now` when no start is set.
-   */
-  readonly from = computed(() => {
-    const start = parseLocal(this.context()?.slotStart);
-    return start !== null ? startOfDay(start) : this.now();
-  });
-  /** The card's requested end date/time, shown in the header; null when not set. */
-  readonly to = computed(() => parseLocal(this.context()?.slotEnd));
   readonly tab = signal<ScheduleTab>('jobs');
 
   readonly hourTicks = [
@@ -132,14 +126,8 @@ export class MachineScheduleDialog {
   readonly formatDuration = formatDuration;
 
   readonly summary = computed(() => {
-    const ctx = this.context();
-    return buildSummary(
-      this.jobs(),
-      this.now(),
-      ctx?.slotStart ?? null,
-      ctx?.slotEnd ?? null,
-      this.from(),
-    );
+    const { from, slot } = this.window();
+    return buildSummary(this.jobs(), this.now(), from, slot);
   });
   readonly timeline = computed(() =>
     buildTimeline(this.summary(), this.isMulti() && this.isAllView()),
@@ -174,29 +162,27 @@ export class MachineScheduleDialog {
   load(): void {
     const ctx = this.context();
     if (!ctx) return;
-    const now = Date.now();
-    this.now.set(now);
+    this.now.set(Date.now());
     this.loading.set(true);
     this.error.set(false);
-    // Fetch from 00:00 of the card's requested start date (`from`); the current
-    // time is only the fallback when no start is set yet.
+    // Fetch from 00:00 of the window's first day, so that whole day is shown.
     this.service
       .GetMachineSchedule({
         BusinessFlowConfigureId: ctx.businessFlowConfigureId,
         MachineIds: ctx.machines.map((m) => m.Id),
-        FromDate: toLocalInput(this.from()),
-        ExcludeJobId: ctx.excludeJobId,
+        FromDate: toLocalInput(this.window().from),
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loading.set(false)),
       )
       .subscribe({
-        // The plan's own job (when editing) is never shown as booked or as a clash; its
-        // other saved jobs are replaced by their desk version.
+        // Editing a saved plan: this step's own saved job is kept as a normal booked job
+        // (never a clash with the slot); the plan's other saved jobs are replaced by
+        // their desk version.
         next: (jobs) => {
           const hidden = new Set(ctx.hiddenJobIds ?? []);
-          if (ctx.excludeJobId) hidden.add(ctx.excludeJobId);
+          if (ctx.excludeJobId) hidden.delete(ctx.excludeJobId);
           this.allJobs.set(
             this.withMachine([
               ...jobs.filter((j) => !hidden.has(j.JobId)),

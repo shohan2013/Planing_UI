@@ -31,6 +31,7 @@ import {
   IMachineSlot,
   MachineAvailability,
   MachineAvailabilityState,
+  isAvailabilityUnknown,
 } from './machine-availability';
 
 @Component({
@@ -80,16 +81,29 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
 
   readonly availability = this.machineAvailability.availability;
   readonly busyJobs = this.machineAvailability.busyJobs;
+  /** Machine-busy check switched on (environment.MACHINE_BUSY_CHECK). */
+  readonly busyCheck = this.machineAvailability.enabled;
 
   ngOnInit(): void {
     this.machineAvailability.attach(this);
 
+    // Dates are checked when their field is left (checkAvailability), not per keystroke;
+    // until then the card isn't ready. Machine changes are checked right away.
     this.form.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => {
-        this.machineAvailability.check(this.currentSlot);
+        this.machineAvailability.markEdited(this.currentSlot);
         this.emitValue();
       });
+
+    this.form.controls.machineIds.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.checkAvailability());
+  }
+
+  /** Checks the current machines + slot (the API is called only if they changed). */
+  checkAvailability(): void {
+    this.machineAvailability.check(this.currentSlot);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -138,8 +152,8 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
   }
 
   /**
-   * "View schedule" of the selected machines: their jobs from now to their last planned
-   * job. The card's slot (if complete) is checked against them; picking a slot there fills
+   * "View schedule" of the selected machines: their jobs from the start's day (or today)
+   * to their last planned job's day. The card's slot (if complete) is checked against them; picking a slot there fills
    * the start / end inputs, which re-runs the availability check for every machine.
    */
   openScheduleDialog(): void {
@@ -183,6 +197,7 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
 
   onSlotPicked(pick: IMachineSlotPick): void {
     this.form.patchValue({ startDate: pick.startDate, endDate: pick.endDate });
+    this.checkAvailability();
   }
 
   onChecked(): void {
@@ -214,7 +229,7 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
       return false;
     }
 
-    return this.endDate < this.startDate;
+    return this.endDate <= this.startDate; // an empty (zero-length) slot is invalid too
   }
 
   get isReadyToDrop(): boolean {
@@ -223,9 +238,9 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
       !!this.startDate &&
       !!this.endDate &&
       !this.isDateRangeInvalid &&
-      // A busy machine (or one still being checked) can't be planned into this slot.
+      // A busy machine (or one not checked yet) can't be planned into this slot.
       this.availability() !== 'busy' &&
-      this.availability() !== 'checking'
+      !isAvailabilityUnknown(this.availability())
     );
   }
 

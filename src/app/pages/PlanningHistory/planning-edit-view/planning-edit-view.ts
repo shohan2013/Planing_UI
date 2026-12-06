@@ -28,7 +28,10 @@ import {
 } from 'src/app/core/model/PlanningHistory/planning-history-model';
 import { ItemPlanningFields } from '../../MergedPlanning/item-planning-fields/item-planning-fields';
 import { PlanningProcessSteps } from '../planning-process-steps/planning-process-steps';
-import { MachineAvailabilityState } from '../../MergedPlanning/process-step-from/machine-availability';
+import {
+  MachineAvailabilityState,
+  isAvailabilityUnknown,
+} from '../../MergedPlanning/process-step-from/machine-availability';
 import { ItemPlanningStateService } from 'src/app/core/services/MergedPlanning/item-planning-state-service';
 import { ProcessStepStateService } from 'src/app/core/services/MergedPlanning/process-step-state-service';
 import { DeskMachineJobsService } from 'src/app/core/services/MergedPlanning/desk-machine-jobs-service';
@@ -314,7 +317,7 @@ export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
       );
       return;
     }
-    if (states.includes('checking')) {
+    if (states.some(isAvailabilityUnknown)) {
       this.toastr.info(
         'Still checking machine availability. Please try again in a moment.',
       );

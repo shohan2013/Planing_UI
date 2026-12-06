@@ -5,9 +5,7 @@
  */
 import { IMachineJob } from 'src/app/core/model/MergedPlanning/machine-schedule-model';
 
-export const MINUTE = 60_000;
-export const HOUR = 60 * MINUTE;
-export const DAY = 24 * HOUR;
+const MINUTE = 60_000;
 
 /** Gaps shorter than this are not offered as free slots. */
 const MIN_FREE_SLOT_MS = 15 * MINUTE;
@@ -16,7 +14,7 @@ const MIN_FREE_SLOT_MS = 15 * MINUTE;
  * minute after a job ends and end a minute before the next starts, so a slot that
  * merely touches a job (end == next start) isn't rejected as an overlap.
  */
-export const SLOT_GAP_MS = MINUTE;
+const SLOT_GAP_MS = MINUTE;
 /** Upper bound on timeline rows, so a far-future plan can't render hundreds of days. */
 const MAX_TIMELINE_DAYS = 45;
 
@@ -49,30 +47,26 @@ export function startOfDay(ms: number): number {
   return d.getTime();
 }
 
-/** Next local midnight (handles DST by using the calendar, not +24h). */
-export function addDays(dayStart: number, days: number): number {
+/** Local midnight `days` later (handles DST by using the calendar, not +24h). */
+function addDays(dayStart: number, days: number): number {
   const d = new Date(dayStart);
   d.setDate(d.getDate() + days);
   return d.getTime();
 }
 
-export function overlapMs(a: IInterval, b: IInterval): number {
+function overlapMs(a: IInterval, b: IInterval): number {
   return Math.max(0, Math.min(a.end, b.end) - Math.max(a.start, b.start));
 }
 
 /** "41h 6m" style; whole hours keep counting past a day, like the stat tiles. */
 export function formatDuration(ms: number): string {
   const totalMinutes = Math.max(0, Math.round(ms / MINUTE));
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  return `${h}h ${m}m`;
+  return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
 }
 
 /** Sorted, non-overlapping union of the intervals. */
-export function mergeIntervals(intervals: IInterval[]): IInterval[] {
-  const sorted = intervals
-    .filter((i) => i.end > i.start)
-    .sort((a, b) => a.start - b.start);
+function mergeIntervals(intervals: IInterval[]): IInterval[] {
+  const sorted = [...intervals].sort((a, b) => a.start - b.start);
   const merged: IInterval[] = [];
   for (const i of sorted) {
     const last = merged[merged.length - 1];
@@ -83,11 +77,7 @@ export function mergeIntervals(intervals: IInterval[]): IInterval[] {
 }
 
 /** Free gaps inside [from, to] around the (merged) busy intervals. */
-export function freeGaps(
-  busy: IInterval[],
-  from: number,
-  to: number,
-): IInterval[] {
+function freeGaps(busy: IInterval[], from: number, to: number): IInterval[] {
   const gaps: IInterval[] = [];
   let cursor = ceilMinute(from);
   for (const b of busy) {
@@ -105,7 +95,7 @@ export function freeGaps(
  * Earliest slot of `durationMs` starting at/after `from` that touches no busy interval;
  * falls back to right after the last busy interval (the machine is open from then on).
  */
-export function earliestFit(
+function earliestFit(
   busy: IInterval[],
   from: number,
   durationMs: number,
@@ -133,46 +123,40 @@ export interface IScheduledJobView {
   multiDay: boolean;
 }
 
-export interface IScheduleSummary {
-  now: number;
-  /** Start of the schedule window: the requested start date/time, or `now` when none is set. */
-  from: number;
-  /** End of the last planned job (or `from` when nothing is planned). */
-  lastEnd: number;
-  /** First minute a slot can start after the last planned job (one minute after it). */
-  openFrom: number;
-  jobs: IScheduledJobView[];
-  busy: IInterval[];
-  /**
-   * Booked / free time inside the header's From -> To: the entered start -> end; with only
-   * a start, from -> now; with no start, now -> the last planned job.
-   */
-  bookedMs: number;
-  freeMs: number;
-  /** 0..100, booked share of that same window. */
-  loadPct: number;
-  /** Free gaps between from and the last planned job. */
-  freeSlots: IInterval[];
-  slot: IInterval | null;
-  /** Jobs the user's slot overlaps. */
-  conflicts: IScheduledJobView[];
-  /** Earliest slot as long as the user's slot that fits (only when it clashes). */
-  suggestion: IInterval | null;
+/**
+ * The card's start / end inputs -> the schedule window's first day and the slot to check.
+ *  1. no start, no end  -> from today; no slot
+ *  2. start only        -> from the start's day; no slot
+ *  3. start and end     -> from the start's day; slot = start -> end (when end > start)
+ *  4. end only          -> from today; no slot (an end alone can't be checked)
+ * An end at/before the start counts as no end (case 2).
+ */
+export function scheduleWindowStart(
+  startInput: string | null | undefined,
+  endInput: string | null | undefined,
+  now: number,
+): { from: number; slot: IInterval | null } {
+  const start = parseLocal(startInput);
+  const end = parseLocal(endInput);
+  return {
+    from: startOfDay(start ?? now),
+    slot: start !== null && end !== null && end > start ? { start, end } : null,
+  };
 }
 
-export function buildSummary(
+/**
+ * Raw jobs -> sorted views of the valid ones still running at/after `from`.
+ * `ownJobId`: this step's saved job (editing a saved plan): a normal booked job, but
+ * never a conflict with the user's slot (that slot replaces it on save).
+ */
+export function toJobViews(
   rawJobs: IMachineJob[],
+  from: number,
   now: number,
-  slotStart: string | null,
-  slotEnd: string | null,
-  /** Window start (requested start date/time); defaults to `now`. */
-  from: number = now,
-): IScheduleSummary {
-  const s = parseLocal(slotStart);
-  const e = parseLocal(slotEnd);
-  const slot = s !== null && e !== null && e > s ? { start: s, end: e } : null;
-
-  const jobs: IScheduledJobView[] = rawJobs
+  slot: IInterval | null,
+  ownJobId: number | null = null,
+): IScheduledJobView[] {
+  return rawJobs
     .map((job) => ({
       job,
       start: parseLocal(job.StartDate),
@@ -188,47 +172,81 @@ export function buildSummary(
       start,
       end,
       durationMs: end - start,
-      conflictMs: slot ? overlapMs(slot, { start, end }) : 0,
+      conflictMs:
+        slot && job.JobId !== ownJobId ? overlapMs(slot, { start, end }) : 0,
       inProgress: start <= now && end > now,
       multiDay: startOfDay(start) !== startOfDay(end - 1),
     }));
+}
 
-  const busy = mergeIntervals(
-    jobs.map((j) => ({ start: j.start, end: j.end })),
-  );
-  const lastEnd = busy.length ? Math.max(from, busy[busy.length - 1].end) : from;
-  // KPI window (booked / free / load), matching the header's From -> To:
-  //  - start and end entered: exactly that From -> To (`from` itself is midnight of the
-  //    start day, for fetching / the timeline);
-  //  - only a start entered: `from` -> now (falls back to the last planned job when the
-  //    start is still in the future);
-  //  - no start: now -> the last planned job.
-  const kpi: IInterval =
-    slot ??
-    (s !== null && now > from
-      ? { start: from, end: now }
-      : { start: from, end: lastEnd });
-  const windowMs = kpi.end - kpi.start;
-  const bookedMs = busy.reduce((sum, b) => sum + overlapMs(b, kpi), 0);
+export interface IScheduleSummary {
+  now: number;
+  /** Window start: midnight of the requested start's day, or of today. */
+  from: number;
+  /** Midnight starting the window's last day. */
+  lastDay: number;
+  /** End of the last planned job; null when nothing is planned. */
+  lastEnd: number | null;
+  /** From here on nothing is planned. */
+  openFrom: number;
+  jobs: IScheduledJobView[];
+  /** KPIs of the visible timeline (the window's first MAX_TIMELINE_DAYS days). */
+  visibleJobCount: number;
+  bookedMs: number;
+  freeMs: number;
+  loadPct: number;
+  /** Free gaps from the window start to the last planned job. */
+  freeSlots: IInterval[];
+  slot: IInterval | null;
+  /** Jobs the user's slot overlaps. */
+  conflicts: IScheduledJobView[];
+  /** Earliest slot as long as the user's, from its start on (only when it clashes). */
+  suggestion: IInterval | null;
+}
+
+/**
+ * The window runs over full days, from `from` to the day of the last planned job, or of
+ * the user's slot / the suggested slot when they end later.
+ */
+export function buildSummary(
+  jobs: IScheduledJobView[],
+  now: number,
+  from: number,
+  slot: IInterval | null,
+): IScheduleSummary {
+  const busy = mergeIntervals(jobs.map(({ start, end }) => ({ start, end })));
+  const lastEnd = busy.length ? busy[busy.length - 1].end : null;
   const conflicts = jobs.filter((j) => j.conflictMs > 0);
+  const suggestion =
+    slot && conflicts.length
+      ? earliestFit(busy, slot.start, slot.end - slot.start)
+      : null;
+
+  const lastPoint = Math.max(lastEnd ?? from, slot?.end ?? from, suggestion?.end ?? from);
+  const lastDay = startOfDay(Math.max(from, lastPoint - 1));
+  // KPIs cover exactly the days the timeline shows.
+  const visible = {
+    start: from,
+    end: Math.min(addDays(lastDay, 1), addDays(from, MAX_TIMELINE_DAYS)),
+  };
+  const windowMs = visible.end - visible.start;
+  const bookedMs = busy.reduce((sum, b) => sum + overlapMs(b, visible), 0);
 
   return {
     now,
     from,
+    lastDay,
     lastEnd,
-    openFrom: busy.length ? ceilMinute(lastEnd) + SLOT_GAP_MS : ceilMinute(from),
+    openFrom: lastEnd === null ? from : ceilMinute(lastEnd) + SLOT_GAP_MS,
     jobs,
-    busy,
+    visibleJobCount: jobs.filter((j) => overlapMs(j, visible) > 0).length,
     bookedMs,
-    freeMs: Math.max(0, windowMs - bookedMs),
-    loadPct: windowMs > 0 ? Math.round((bookedMs / windowMs) * 100) : 0,
-    freeSlots: freeGaps(busy, from, lastEnd),
+    freeMs: windowMs - bookedMs,
+    loadPct: Math.round((bookedMs / windowMs) * 100),
+    freeSlots: lastEnd === null ? [] : freeGaps(busy, from, lastEnd),
     slot,
     conflicts,
-    suggestion:
-      slot && conflicts.length
-        ? earliestFit(busy, from, slot.end - slot.start)
-        : null,
+    suggestion,
   };
 }
 
@@ -261,7 +279,7 @@ export interface ITimelineRow {
   nowPct: number | null;
 }
 
-/** Splits an interval into the part that falls inside one day, as % of that day. */
+/** The part of an interval that falls inside one day, as % of that day. */
 function clipToDay(
   i: IInterval,
   dayStart: number,
@@ -274,29 +292,19 @@ function clipToDay(
   return { left: ((s - dayStart) / span) * 100, width: ((e - s) / span) * 100 };
 }
 
-/** `showMachine`: prefix each job with its machine (combined view of several machines). */
+/** One row per day of the summary's window. `showMachine`: prefix jobs with their machine. */
 export function buildTimeline(
   summary: IScheduleSummary,
   showMachine = false,
 ): { rows: ITimelineRow[]; truncated: boolean } {
-  const { now, from, lastEnd, jobs, slot, suggestion } = summary;
-  // Full days from the requested start's day through today (and on to the
-  // last planned job / slot).
-  const first = startOfDay(from);
+  const { now, from, lastDay, lastEnd, jobs, slot, suggestion } = summary;
   const today = startOfDay(now);
-  const lastPoint = Math.max(lastEnd, slot?.end ?? 0, suggestion?.end ?? 0);
-  const lastDay = startOfDay(Math.max(now, from, lastPoint - 1));
-  const lastPlanDay = jobs.length ? startOfDay(lastEnd - 1) : null;
+  const lastPlanDay = lastEnd !== null ? startOfDay(lastEnd - 1) : null;
 
   const rows: ITimelineRow[] = [];
-  let truncated = false;
-  for (let day = first; day <= lastDay; day = addDays(day, 1)) {
-    if (rows.length >= MAX_TIMELINE_DAYS) {
-      truncated = true;
-      break;
-    }
+  for (let day = from; day <= lastDay; day = addDays(day, 1)) {
+    if (rows.length >= MAX_TIMELINE_DAYS) return { rows, truncated: true };
     const dayEnd = addDays(day, 1);
-    const isToday = day === today;
     const segments: ITimelineSegment[] = [];
     const push = (
       kind: SegmentKind,
@@ -310,13 +318,8 @@ export function buildTimeline(
 
     // Shade time already gone (whole earlier days, and today up to now).
     if (day <= today) push('past', { start: day, end: now });
-    if (lastPlanDay !== null && day === lastPlanDay)
-      push(
-        'open',
-        { start: lastEnd, end: dayEnd },
-        undefined,
-        'Open after last plan',
-      );
+    if (day === lastPlanDay)
+      push('open', { start: lastEnd!, end: dayEnd }, undefined, 'Open after last plan');
 
     let jobsToday = 0;
     for (const j of jobs) {
@@ -331,40 +334,32 @@ export function buildTimeline(
         `${machine}${j.job.JobNo} · ${j.job.ProductName} (${qty})`,
         `${machine}${j.job.JobNo} · ${j.job.ProductName} · Qty ${qty}`,
       );
-      if (slot && j.conflictMs > 0) {
+      if (slot && j.conflictMs > 0)
         push(
           'conflict',
-          {
-            start: Math.max(slot.start, j.start),
-            end: Math.min(slot.end, j.end),
-          },
+          { start: Math.max(slot.start, j.start), end: Math.min(slot.end, j.end) },
           undefined,
           'Conflict with your slot',
         );
-      }
     }
     if (suggestion)
-      push(
-        'suggested',
-        suggestion,
-        'Suggested',
-        'Earliest free slot that fits',
-      );
+      push('suggested', suggestion, 'Suggested', 'Earliest free slot that fits');
     if (slot) push('slot', slot, undefined, 'Your slot');
 
     rows.push({
       dayStart: day,
-      isToday,
-      caption: isToday
-        ? 'Today'
-        : day === lastPlanDay
-          ? 'Last plan'
-          : jobsToday
-            ? `${jobsToday} ${jobsToday === 1 ? 'job' : 'jobs'}`
-            : 'Free',
+      isToday: day === today,
+      caption:
+        day === today
+          ? 'Today'
+          : day === lastPlanDay
+            ? 'Last plan'
+            : jobsToday
+              ? `${jobsToday} ${jobsToday === 1 ? 'job' : 'jobs'}`
+              : 'Free',
       segments,
-      nowPct: isToday ? ((now - day) / (dayEnd - day)) * 100 : null,
+      nowPct: day === today ? ((now - day) / (dayEnd - day)) * 100 : null,
     });
   }
-  return { rows, truncated };
+  return { rows, truncated: false };
 }

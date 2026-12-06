@@ -10,6 +10,7 @@ import {
   MachineBusyAction,
 } from 'src/app/core/model/MergedPlanning/machine-schedule-model';
 import { MachineScheduleService } from 'src/app/core/services/MergedPlanning/machine-schedule-service';
+import { environment } from 'src/environments/environment';
 import {
   DeskMachineJobsService,
   IDeskStepRef,
@@ -25,8 +26,16 @@ export interface IMachineSlot {
   endDate: string;
 }
 
-/** Availability of the chosen machine in the chosen slot. */
-export type MachineAvailabilityState = 'idle' | 'checking' | 'free' | 'busy' | 'error';
+/**
+ * Availability of the chosen machine in the chosen slot. 'pending': a date was edited and
+ * is checked once its field is left; like 'checking', the slot can't be saved yet.
+ */
+export type MachineAvailabilityState = 'idle' | 'pending' | 'checking' | 'free' | 'busy' | 'error';
+
+/** Result not known yet (edited or being checked): the slot can't be saved. */
+export function isAvailabilityUnknown(state: MachineAvailabilityState): boolean {
+  return state === 'pending' || state === 'checking';
+}
 
 /** What the card using MachineAvailability supplies and how it reacts to the dialogs. */
 export interface IMachineAvailabilityHost {
@@ -47,8 +56,11 @@ export interface IMachineAvailabilityHost {
   onChecked?(): void;
 }
 
-/** Wait this long after the last machine / date change before checking availability. */
-const AVAILABILITY_DEBOUNCE_MS = 400;
+/**
+ * Wait this long after the last change before checking availability. Dates are only
+ * checked once their field is left, so this just merges quick machine picks.
+ */
+const AVAILABILITY_DEBOUNCE_MS = 300;
 
 /**
  * Machine availability for one step card: debounced clash check, busy dialog and
@@ -63,6 +75,13 @@ export class MachineAvailability {
   /** Unsaved Planning Desk jobs; absent outside the planning views. */
   private readonly deskJobs = inject(DeskMachineJobsService, { optional: true });
 
+  /**
+   * environment.MACHINE_BUSY_CHECK. When off, nothing is checked: availability stays
+   * 'idle' (never blocks saving), no busy dialog, and cards hide the status line.
+   * "View schedule" still works.
+   */
+  readonly enabled = environment.MACHINE_BUSY_CHECK;
+
   /** Signals so the template updates when the (async) availability check returns. */
   readonly availability = signal<MachineAvailabilityState>('idle');
   readonly busyJobs = signal<IMachineJob[]>([]);
@@ -70,8 +89,12 @@ export class MachineAvailability {
   private host!: IMachineAvailabilityHost;
   /** Slots to check; debounced and switched so only the latest slot's answer counts. */
   private readonly slotToCheck = new Subject<IMachineSlot | null>();
-  /** Key of the slot last sent for checking, so unrelated re-emits don't re-check. */
-  private lastSlotKey = '';
+  /** Key of the slot last checked (or seeded); the API is called only for a new one. */
+  private checkedKey = '';
+  /** Result for `checkedKey` ('checking' while its request runs). */
+  private result: { state: MachineAvailabilityState; jobs: IMachineJob[] } = { state: 'idle', jobs: [] };
+  /** Key of the slot currently in the inputs (may be mid-edit). */
+  private editingKey = '';
   /** The slot last sent for checking; the busy dialog describes this one. */
   private slot: IMachineSlot | null = null;
   private busyModal: NgbModalRef | null = null;
@@ -104,50 +127,78 @@ export class MachineAvailability {
         ),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((result) => {
-        if (!result) return;
+      .subscribe((response) => {
+        // Skip answers for a slot that is no longer the one checked.
+        if (!response || this.slotKey(response.slot) !== this.checkedKey) return;
         // Unsaved desk steps are known locally, so they are checked even if the API failed.
         const deskClashes = this.deskJobs?.overlappingJobs(
-          result.slot.machineIds,
-          result.slot.startDate,
-          result.slot.endDate,
+          response.slot.machineIds,
+          response.slot.startDate,
+          response.slot.endDate,
           this.selfRef,
         ) ?? [];
-        const clashes = this.withMachine([...(result.jobs ?? []), ...deskClashes], result.slot.machineIds);
+        const clashes = this.withMachine([...(response.jobs ?? []), ...deskClashes], response.slot.machineIds);
 
-        if (clashes.length > 0) {
-          this.availability.set('busy');
-          this.busyJobs.set(clashes);
-          this.openBusyDialog();
-        } else if (result.jobs === null) {
-          // Could not check: say so, but don't block the user.
-          this.availability.set('error');
-          this.busyJobs.set([]);
-        } else {
-          this.availability.set('free');
-          this.busyJobs.set([]);
-        }
+        this.result =
+          clashes.length > 0
+            ? { state: 'busy', jobs: clashes }
+            : // Could not check: say so, but don't block the user.
+              { state: response.jobs === null ? 'error' : 'free', jobs: [] };
+
+        // Mid-edit to another value: keep 'pending'; the result shows if the edit returns.
+        if (this.editingKey !== this.checkedKey) return;
+        this.showResult();
+        if (this.result.state === 'busy') this.openBusyDialog();
         this.host.onChecked?.();
       });
   }
 
   /** Takes `slot` as already known (e.g. a saved or already-checked slot) without checking it. */
   seed(slot: IMachineSlot | null): void {
-    this.lastSlotKey = this.slotKey(slot);
+    this.checkedKey = this.editingKey = this.slotKey(slot);
     this.slot = slot;
-    this.availability.set('idle');
-    this.busyJobs.set([]);
+    this.result = { state: 'idle', jobs: [] };
+    this.showResult();
   }
 
-  /** Re-checks availability when machine / start / end changed (null = incomplete slot). */
+  /**
+   * A date changed (keystroke, AM/PM, calendar): no request yet. A new value is 'pending'
+   * (not ready) until check() runs when the field is left; editing back to the checked
+   * value shows its result again.
+   */
+  markEdited(slot: IMachineSlot | null): void {
+    if (!this.enabled) return;
+    this.editingKey = this.slotKey(slot);
+    if (this.editingKey === this.checkedKey) {
+      this.showResult();
+    } else {
+      this.busyJobs.set([]);
+      this.availability.set(slot ? 'pending' : 'idle');
+    }
+  }
+
+  /**
+   * Checks machines + slot (null = incomplete: start / end missing or invalid, nothing
+   * sent). Calls the API only when the slot differs from the last one checked.
+   */
   check(slot: IMachineSlot | null): void {
+    if (!this.enabled) return;
     const key = this.slotKey(slot);
-    if (key === this.lastSlotKey) return;
-    this.lastSlotKey = key;
+    this.editingKey = key;
+    if (key === this.checkedKey) {
+      this.showResult();
+      return;
+    }
+    this.checkedKey = key;
     this.slot = slot;
-    this.busyJobs.set([]);
-    this.availability.set(slot ? 'checking' : 'idle');
-    this.slotToCheck.next(slot);
+    this.result = { state: slot ? 'checking' : 'idle', jobs: [] };
+    this.showResult();
+    this.slotToCheck.next(slot); // null cancels a request still running
+  }
+
+  private showResult(): void {
+    this.availability.set(this.result.state);
+    this.busyJobs.set(this.result.jobs);
   }
 
   /** Shows the busy-machine dialog (blurred backdrop) for the current clash. */
@@ -189,11 +240,12 @@ export class MachineAvailability {
   }
 
   /**
-   * "View schedule": the machines' jobs from now to their last planned job, fetched in one
-   * request. `slot` (if complete) is checked against them; a picked slot is handed to the
-   * host. `focusMachineId` opens on that machine instead of the combined view.
-   * `startDate` is the card's start input even when the slot is incomplete (no end yet):
-   * the schedule is then shown from that day instead of from now.
+   * "View schedule": the machines' jobs, fetched in one request, from the start's day (or
+   * today) to their last planned job's day. `slot` (if complete) is checked against them;
+   * a picked slot is handed to the host. `focusMachineId` opens on that machine instead of
+   * the combined view. `startDate` is the card's start input even when the slot is
+   * incomplete (no / invalid end): the schedule then still starts on that day. An end
+   * without a start is not passed: it can't be checked, so the schedule starts today.
    */
   openScheduleDialog(
     machineIds: number[],

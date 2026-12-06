@@ -8,6 +8,7 @@ import {
   forwardRef,
   inject,
   input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -100,6 +101,12 @@ export class DateTimeInput implements ControlValueAccessor {
    * Default `true`; set `[enableTime]="false"` for a date-only field.
    */
   readonly enableTime = input(true, { transform: booleanAttribute });
+  /**
+   * Editing finished: focus left the field and its calendar. Emits the current value.
+   * Use it for work that shouldn't run on every keystroke (the form value changes
+   * while a part is still being typed).
+   */
+  readonly committed = output<string>();
 
   @ViewChildren('segment') private segmentInputs!: QueryList<ElementRef<HTMLInputElement>>;
   private readonly anchor = viewChild.required<ElementRef<HTMLInputElement>>('anchor');
@@ -135,6 +142,8 @@ export class DateTimeInput implements ControlValueAccessor {
   private fp: FlatpickrInstance | null = null;
   /** Set on mousedown on a calendar day, so the change after it moves to the hour. */
   private dayPicked = false;
+  /** Value the calendar currently shows (typed parts, "now" for the rest). */
+  private calendarIso: string | null = null;
 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
@@ -194,16 +203,29 @@ export class DateTimeInput implements ControlValueAccessor {
     this.fp.calendarContainer.addEventListener('mousedown', (e) => {
       this.dayPicked = !!(e.target as HTMLElement).closest('.flatpickr-day');
     });
+    // The calendar lives in <body>, so focus leaving it (e.g. after clicking its AM/PM or
+    // time row) doesn't reach the field's (focusout); handle it the same way.
+    this.fp.calendarContainer.addEventListener('focusout', (e) => this.onFocusOut(e));
     this.syncCalendar();
   }
 
-  /** Date or time picked in the calendar -> fill the micro fields. */
+  /**
+   * Date or time picked in the calendar -> fill the micro fields. Bound to flatpickr's
+   * valueUpdate (immediate), not change (debounced 300ms for the time row), so a
+   * calendar AM/PM or time change is in the form before the field is left.
+   */
   onCalendarChange(event: FlatPickrOutputOptions): void {
     const date = event.selectedDates[0];
     if (!date) {
       return;
     }
     const iso = this.enableTime() ? dateToIso(date) : dateToIsoDate(date);
+    // valueUpdate also fires when the calendar closes; if it only echoes what it shows,
+    // it must not fill parts the user left empty with "now".
+    if (iso === this.calendarIso && !this.dayPicked) {
+      return;
+    }
+    this.calendarIso = iso;
     this.values.set(isoToSegments(iso));
     this.malformed.set(false);
     this.emit(iso);
@@ -228,6 +250,7 @@ export class DateTimeInput implements ControlValueAccessor {
 
   private openCalendar(): void {
     if (!this.disabled() && this.fp && !this.fp.isOpen) {
+      this.syncCalendar(); // refresh "now" for parts not typed yet
       this.fp.open();
     }
   }
@@ -241,24 +264,35 @@ export class DateTimeInput implements ControlValueAccessor {
     const v = this.values();
     const date = typedDate(v);
 
+    // Parts not typed yet show the current date/time, so an empty field opens
+    // on today with the time row at "now" (picking a day then keeps that time).
+    const now = new Date();
+    const nowParts = isoToSegments(dateToIso(now));
+    const time = {
+      hour: v.hour || nowParts.hour,
+      minute: v.minute || nowParts.minute,
+      period: v.period || nowParts.period,
+    };
+
     if (date) {
-      const hour24 = v.hour ? to24h(Number(v.hour), v.period || 'AM') : 0;
-      const minute = v.minute ? Math.min(59, Number(v.minute)) : 0;
-      fp.setDate(new Date(date.year, date.month - 1, date.day, hour24, minute), false);
+      const hour24 = to24h(Number(time.hour), time.period);
+      const minute = Math.min(59, Number(time.minute));
+      const shown = new Date(date.year, date.month - 1, date.day, hour24, minute);
+      fp.setDate(shown, false);
+      this.calendarIso = this.enableTime() ? dateToIso(shown) : dateToIsoDate(shown);
     } else {
+      this.calendarIso = null;
       if (fp.selectedDates.length) {
         fp.clear(false);
       }
       const view = viewMonth(v);
-      if (view) {
-        fp.jumpToDate(new Date(view.year, view.month - 1, 1));
-      }
+      fp.jumpToDate(view ? new Date(view.year, view.month - 1, 1) : now);
     }
 
-    // Show partially typed time in the calendar's time row too.
-    if (fp.hourElement && v.hour) fp.hourElement.value = v.hour.padStart(2, '0');
-    if (fp.minuteElement && v.minute) fp.minuteElement.value = v.minute.padStart(2, '0');
-    if (fp.amPM && v.period) fp.amPM.textContent = v.period;
+    // Time row: typed parts, or the current time for parts still empty.
+    if (fp.hourElement) fp.hourElement.value = time.hour.padStart(2, '0');
+    if (fp.minuteElement) fp.minuteElement.value = time.minute.padStart(2, '0');
+    if (fp.amPM) fp.amPM.textContent = time.period;
   }
 
   // ---- Micro field events ----
@@ -380,6 +414,7 @@ export class DateTimeInput implements ControlValueAccessor {
     const anyFilled = this.activeSegments().some((s) => vals[s.key]);
     this.malformed.set(anyFilled && !this.toIso(vals));
     this.onTouched();
+    this.committed.emit(this.value);
   }
 
   private isInside(node: Node | null): boolean {
