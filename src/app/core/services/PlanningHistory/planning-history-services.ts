@@ -26,7 +26,7 @@ export class PlanningHistoryServices {
     BusinessesId: Number,
   ): Observable<ServerQueryResponse<IPlanningHistory>> {
     return this.http.get<ServerQueryResponse<IPlanningHistory>>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.PlanningHistory}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.PlanningHistory}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}`,
     );
   }
 

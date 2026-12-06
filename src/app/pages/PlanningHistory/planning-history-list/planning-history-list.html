@@ -1,11 +1,67 @@
 <div class="user-card">
-  <!-- Planning Hint -->
-  <div class="planning-hint">
-    <i class="fa-solid fa-circle-info"></i>
-    <span> View and edit saved production plans for Delivery Orders </span>
-  </div>
-
+  <div style="padding-block: 10px"></div>
   <div class="card-body">
+    <!-- Filters -->
+    <div class="d-flex justify-content-end align-items-center gap-3 mb-3">
+      <!-- Holds the Work Type slot of the MERGE/SPLIT filter bar so the
+           Unit / Business / Search widths match it exactly -->
+      <div style="width: 20%" aria-hidden="true"></div>
+
+      <div style="width: 20%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-filter"></i>
+          </div>
+
+          <select
+            class="form-select"
+            [(ngModel)]="selectedUnitId"
+            (ngModelChange)="onUnitFilterChange()"
+          >
+            <option [ngValue]="0">--All Units--</option>
+            @for (unit of units; track unit.Id) {
+            <option [ngValue]="unit.Id">{{ unit.Name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div style="width: 25%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-filter"></i>
+          </div>
+
+          <select
+            class="form-select"
+            [(ngModel)]="selectedBusinessId"
+            (ngModelChange)="onBusinessFilterChange()"
+          >
+            <option [ngValue]="0">--All Business--</option>
+            @for (business of businesses; track business.Id) {
+            <option [ngValue]="business.Id">{{ business.Name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div style="width: 50%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </div>
+
+          <input
+            type="text"
+            class="form-control"
+            placeholder="Search Planning History..."
+            [ngModel]="globalSearch()"
+            (ngModelChange)="updateSearch($event)"
+          />
+        </div>
+      </div>
+    </div>
+
     <!-- Error -->
     @if (error()) {
 

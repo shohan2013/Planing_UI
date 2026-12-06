@@ -1,13 +1,24 @@
-.planning-hint {
+.planning-header {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-right: 20px;
 
-  margin: 16px 0;
-  padding: 12px 16px;
+  h5 {
+    margin-bottom: 0;
+  }
+}
 
-  font-size: 14px;
+.planning-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 6px 12px;
+
+  font-size: 13px;
   font-weight: 500;
   color: #5f6368;
 
@@ -16,7 +27,7 @@
   border-radius: 6px;
 
   i {
-    font-size: 15px;
-    color: #ff330f;
+    font-size: 14px;
+    color: #ff0f0f;
   }
 }
