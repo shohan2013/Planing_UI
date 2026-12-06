@@ -1,4 +1,12 @@
-import { Component, OnDestroy, OnInit, output, signal, ChangeDetectorRef, inject } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  output,
+  signal,
+  ChangeDetectorRef,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
@@ -95,7 +103,13 @@ export class DeliveryOrders
     }
     // No unit available: nothing to show, so skip the API call.
     if (!this.selectedUnitId) {
-      return of({ Data: [], Total: 0, Page: request.page, PageSize: request.pageSize, TotalPages: 0 });
+      return of({
+        Data: [],
+        Total: 0,
+        Page: request.page,
+        PageSize: request.pageSize,
+        TotalPages: 0,
+      });
     }
     return this.deliveryOrderService
       .GetDeliverOrders(

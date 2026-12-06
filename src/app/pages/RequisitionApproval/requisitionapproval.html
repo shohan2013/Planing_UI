@@ -170,8 +170,7 @@
                 >
                   <i class="fa-solid fa-magnifying-glass-plus"></i>
                 </button>
-                @if (selectedStatusCode === 'APPR' && item.ApprovalStatusCode
-                === 'APPR') {
+                @if (selectedStatusCode === 'APPR' && item.ApprovalStatusCode === 'APPR') {
                 <button
                   *menuPermission="PermissionAction.Update"
                   type="button"
@@ -191,16 +190,16 @@
                   [disabled]="actionInProgress()"
                   (click)="approveRequisition(item)"
                 >
-                  <i class="fa-solid fa-circle-check"></i>
-                </button>
-                <button
-                  type="button"
-                  class="action-btn btn-reject"
-                  title="Reject"
-                  aria-label="Reject requisition"
-                  [disabled]="actionInProgress()"
-                  (click)="rejectRequisition(item)"
-                >
+                <i class="fa-solid fa-circle-check"></i>
+                  </button>
+                  <button
+                    type="button"
+                    class="action-btn btn-reject"
+                    title="Reject"
+                    aria-label="Reject requisition"
+                    [disabled]="actionInProgress()"
+                    (click)="rejectRequisition(item)"
+                  >
                   <i class="fa-solid fa-circle-xmark"></i>
                 </button>
                 }

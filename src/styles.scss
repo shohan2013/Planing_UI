@@ -425,10 +425,36 @@ td:has(> .g-scrollable-text.md) {
   color: #dc2626;
 }
 
-.btn-delete:hover {
+.btn-delete:hover:not(:disabled) {
   background: #dc2626;
   color: #fff;
   transform: translateY(-2px);
+}
+
+.btn-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+
+
+/*Request button (Requisition)*/
+.btn-request {
+  background: #fff2cc;
+  color: #e6a000;
+}
+
+.btn-request:hover:not(:disabled) {
+  background: #e6a000;
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.btn-request:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
 }
 
 /* Approve */
