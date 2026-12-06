@@ -7,6 +7,7 @@
       [invalid]="isDateRangeInvalid"
       [ngModel]="step.startDate"
       (ngModelChange)="setStartDate($event)"
+      (committed)="checkAvailability({ startDate: $event })"
       name="deskStartDate-{{ step.stepId }}"
     />
   </div>
@@ -18,11 +19,12 @@
       [invalid]="isDateRangeInvalid"
       [ngModel]="step.endDate"
       (ngModelChange)="setEndDate($event)"
+      (committed)="checkAvailability({ endDate: $event })"
       name="deskEndDate-{{ step.stepId }}"
       [min]="step.startDate || null"
     />
     @if (isDateRangeInvalid) {
-    <div class="desk-card-error">End date cannot be before start date.</div>
+    <div class="desk-card-error">End date &amp; time must be after start date &amp; time.</div>
     }
   </div>
 
@@ -73,13 +75,19 @@
     }
   </div>
 
-  @if (needsDatesForMachine) {
+  @if (busyCheck && needsDatesForMachine) {
   <div class="availability-status muted">
     <i class="fa-regular fa-calendar"></i>
     Set start &amp; end date/time to check availability.
   </div>
-  } @else {
+  } @else if (busyCheck) {
     @switch (availability()) {
+      @case ('pending') {
+      <div class="availability-status muted">
+        <i class="fa-regular fa-clock"></i>
+        Availability is checked when you leave the date field.
+      </div>
+      }
       @case ('checking') {
       <div class="availability-status checking">
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>

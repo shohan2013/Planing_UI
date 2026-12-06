@@ -287,13 +287,13 @@ export class ProductionSteps implements OnInit {
 
   /**
    * Mirrors merged-planning-view's isDeskStepValid: a step is Ready only once
-   * Start Date, End Date (in a non-reversed range), and Machine are all set.
+   * Start Date, End Date (after the start), and Machine are all set.
    * Pre-planned-route steps land here empty and stay "incomplete" until the
    * user fills them in on the Planning Desk.
    */
   isStepValid(step: IProcessStepInput): boolean {
     if (!step.startDate || !step.endDate || !step.machineIds?.length) return false;
-    return step.endDate >= step.startDate;
+    return step.endDate > step.startDate;
   }
 
   machinesForStep(stepId: number): IMachine[] {

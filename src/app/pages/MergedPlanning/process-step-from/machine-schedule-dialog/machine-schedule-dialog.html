@@ -11,21 +11,14 @@
       machines().length }} machines }
       <span class="msd-title-sep">·</span> Schedule
     </h5>
+    <!-- The window, in full days: start's day (or today) -> last day with a job / slot -->
     <p class="msd-subtitle">
-      @if (s.from !== s.now) { From
-      <strong>{{ s.from | date: 'dd MMM yyyy, hh:mm a' }}</strong> } @else { Now
-      <strong>{{ s.now | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      } @if (to(); as end) {
+      <strong>{{ s.from | date: 'EEE dd MMM yyyy' }}</strong>
+      @if (s.lastDay !== s.from) {
       <i class="fa-solid fa-arrow-right-long"></i>
-      To <strong>{{ end | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      } @else if (s.jobs.length) {
-      <i class="fa-solid fa-arrow-right-long"></i>
-      @if (s.from !== s.now) {
-      <!-- No end date: up to now (the schedule's load time), then the last job -->
-      To <strong>{{ s.now | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      <span class="msd-muted"> (now) </span>
-      <span class="msd-title-sep">·</span>
-      } last planned job ends
+      <strong>{{ s.lastDay | date: 'EEE dd MMM yyyy' }}</strong>
+      } @if (s.lastEnd !== null) {
+      <span class="msd-title-sep">·</span> last planned job ends
       <strong>{{ s.lastEnd | date: 'dd MMM yyyy, hh:mm a' }}</strong>
       } @else if (!loading() && !error()) {
       <span class="msd-muted">· nothing planned yet</span>
@@ -74,7 +67,7 @@
   >
     <i class="fa-solid fa-layer-group"></i>
     All selected
-    <span class="msd-machine-count">{{ allJobs().length }}</span>
+    <span class="msd-machine-count">{{ allJobViews().length }}</span>
   </button>
   @for (p of pills(); track p.machine.Id) {
   <button
@@ -103,7 +96,7 @@
 <div class="msd-stats">
   <div class="msd-stat">
     <span class="msd-stat-label">Scheduled jobs</span>
-    <span class="msd-stat-value">{{ s.jobs.length }}</span>
+    <span class="msd-stat-value">{{ s.visibleJobCount }}</span>
   </div>
   <div class="msd-stat">
     <span class="msd-stat-label">Booked time</span>
@@ -335,9 +328,8 @@
   <div class="msd-empty">
     <i class="fa-regular fa-calendar-check"></i>
     No jobs planned on {{ isMulti() && isAllView() ? 'the selected machines' :
-    'this machine' }} from {{ s.from !== s.now ? (s.from | date: 'dd MMM, hh:mm
-    a') : 'now' }} on — {{ isMulti() && isAllView() ? 'they are' : "it's" }}
-    free.
+    'this machine' }} from {{ s.from | date: 'dd MMM yyyy' }} on — {{ isMulti()
+    && isAllView() ? 'they are' : "it's" }} free.
   </div>
   } } @else {
   <div class="msd-table-wrap">
