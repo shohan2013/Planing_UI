@@ -84,6 +84,11 @@ export class PlanningHistoryList
   }
 
   GetBusinessList(): void {
+    // Businesses belong to a unit: no unit, no call.
+    if (!this.selectedUnitId) {
+      this.businesses = [];
+      return;
+    }
     this.commonService
       .GetBusinessList(this.selectedUnitId)
       .pipe(takeUntil(this.destroy$))
