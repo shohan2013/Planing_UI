@@ -1,15 +1,7 @@
-import {
-  Component,
-  OnDestroy,
-  OnInit,
-  output,
-  signal,
-  TemplateRef,
-  ViewChild,
-} from '@angular/core';
+import { Component, OnDestroy, OnInit, output, signal, TemplateRef, ViewChild, ChangeDetectorRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastrService } from 'ngx-toastr';
-import { Observable, Subject, takeUntil, tap } from 'rxjs';
+import { Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
 import {
   ServerQueryRequest,
@@ -54,6 +46,10 @@ export class MergedPlanning
   businesses: IBusiness[];
   selectedUnitId: Number = 0;
   selectedBusinessId: Number = 0;
+  /** True once the Unit list has loaded (or failed); the table waits for it. */
+  private unitsLoaded = false;
+  /** Zoneless: plain fields set from HTTP need an explicit re-render. */
+  private readonly cdr = inject(ChangeDetectorRef);
 
   // NEW: template ref for the merged-planning-view modal, opened via NgbModal
   @ViewChild('mergedPlanningViewModal')
@@ -71,13 +67,20 @@ export class MergedPlanning
 
   ngOnInit(): void {
     this.GetUnitList();
-    this.GetBusinessList();
     //this.retry();
   }
 
   protected override fetchData(
     request: ServerQueryRequest,
   ): Observable<ServerQueryResponse<IMergedPlanningLanding>> {
+    // Wait for the Unit list: GetUnitList() calls retry(), which replaces this.
+    if (!this.unitsLoaded) {
+      return NEVER;
+    }
+    // No unit available: nothing to show, so skip the API call.
+    if (!this.selectedUnitId) {
+      return of({ Data: [], Total: 0, Page: request.page, PageSize: request.pageSize, TotalPages: 0 });
+    }
     return this.mergedPlanningService
       .GetMergedPlanning(request, this.selectedUnitId, this.selectedBusinessId)
       .pipe(
@@ -105,6 +108,7 @@ export class MergedPlanning
       .subscribe((data) => {
         //console.log(data);
         this.businesses = data;
+        this.cdr.markForCheck();
       });
   }
 
@@ -112,9 +116,24 @@ export class MergedPlanning
     this.commonService
       .GetUnitList()
       .pipe(takeUntil(this.destroy$))
-      .subscribe((data) => {
-        //console.log(data);
-        this.units = data;
+      .subscribe({
+        next: (data) => {
+          this.units = data ?? [];
+          // Select the first unit by default; with no units, leave it empty.
+          if (this.units.length > 0) {
+            this.selectedUnitId = this.units[0].Id;
+            this.GetBusinessList();
+          }
+          this.unitsLoaded = true;
+          this.cdr.markForCheck();
+          this.retry();
+        },
+        error: () => {
+          this.units = [];
+          this.unitsLoaded = true;
+          this.cdr.markForCheck();
+          this.retry();
+        },
       });
   }
 
