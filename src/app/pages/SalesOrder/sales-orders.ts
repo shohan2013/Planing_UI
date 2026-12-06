@@ -1,7 +1,7 @@
-import { Component, OnDestroy, OnInit, output, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, output, signal, ChangeDetectorRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
-import { finalize, Observable, Subject, takeUntil, tap } from 'rxjs';
+import { finalize, Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
 import {
   ServerQueryRequest,
@@ -52,6 +52,10 @@ export class DeliveryOrders
   selectedWorkTypeId = 0;
   selectedUnitId: Number = 0;
   selectedBusinessId: Number = 0;
+  /** True once the Unit list has loaded (or failed); the table waits for it. */
+  private unitsLoaded = false;
+  /** Zoneless: plain fields set from HTTP need an explicit re-render. */
+  private readonly cdr = inject(ChangeDetectorRef);
   selectedDeliveryOrders = signal<IDeliveryOrder[]>([]);
   cartOpen = signal(false);
   viewOpen = signal(false);
@@ -79,13 +83,20 @@ export class DeliveryOrders
 
   ngOnInit(): void {
     this.GetWorkTypes();
-    this.GetBusinessList();
     this.GetUnitList();
   }
 
   protected override fetchData(
     request: ServerQueryRequest,
   ): Observable<ServerQueryResponse<IDeliveryOrder>> {
+    // Wait for the Unit list: GetUnitList() calls retry(), which replaces this.
+    if (!this.unitsLoaded) {
+      return NEVER;
+    }
+    // No unit available: nothing to show, so skip the API call.
+    if (!this.selectedUnitId) {
+      return of({ Data: [], Total: 0, Page: request.page, PageSize: request.pageSize, TotalPages: 0 });
+    }
     return this.deliveryOrderService
       .GetDeliverOrders(
         request,
@@ -146,6 +157,7 @@ export class DeliveryOrders
       .subscribe((data) => {
         //console.log(data);
         this.businesses = data;
+        this.cdr.markForCheck();
       });
   }
 
@@ -153,9 +165,24 @@ export class DeliveryOrders
     this.commonService
       .GetUnitList()
       .pipe(takeUntil(this.destroy$))
-      .subscribe((data) => {
-        //console.log(data);
-        this.units = data;
+      .subscribe({
+        next: (data) => {
+          this.units = data ?? [];
+          // Select the first unit by default; with no units, leave it empty.
+          if (this.units.length > 0) {
+            this.selectedUnitId = this.units[0].Id;
+            this.GetBusinessList();
+          }
+          this.unitsLoaded = true;
+          this.cdr.markForCheck();
+          this.retry();
+        },
+        error: () => {
+          this.units = [];
+          this.unitsLoaded = true;
+          this.cdr.markForCheck();
+          this.retry();
+        },
       });
   }
 

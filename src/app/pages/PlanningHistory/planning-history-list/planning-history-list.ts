@@ -1,14 +1,7 @@
-import {
-  Component,
-  OnDestroy,
-  OnInit,
-  signal,
-  TemplateRef,
-  ViewChild,
-} from '@angular/core';
+import { Component, OnDestroy, OnInit, signal, TemplateRef, ViewChild, ChangeDetectorRef, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
-import { Observable, Subject, takeUntil, tap } from 'rxjs';
+import { Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
 import {
   ServerQueryRequest,
@@ -39,6 +32,10 @@ export class PlanningHistoryList
   businesses: IBusiness[];
   selectedUnitId: Number = 0;
   selectedBusinessId: Number = 0;
+  /** True once the Unit list has loaded (or failed); the table waits for it. */
+  private unitsLoaded = false;
+  /** Zoneless: plain fields set from HTTP need an explicit re-render. */
+  private readonly cdr = inject(ChangeDetectorRef);
 
   @ViewChild('planningEditModal')
   planningEditModal!: TemplateRef<any>;
@@ -54,12 +51,19 @@ export class PlanningHistoryList
 
   ngOnInit(): void {
     this.GetUnitList();
-    this.GetBusinessList();
   }
 
   protected override fetchData(
     request: ServerQueryRequest,
   ): Observable<ServerQueryResponse<IPlanningHistory>> {
+    // Wait for the Unit list: GetUnitList() calls retry(), which replaces this.
+    if (!this.unitsLoaded) {
+      return NEVER;
+    }
+    // No unit available: nothing to show, so skip the API call.
+    if (!this.selectedUnitId) {
+      return of({ Data: [], Total: 0, Page: request.page, PageSize: request.pageSize, TotalPages: 0 });
+    }
     return this.planningHistoryService
       .GetPlanningHistory(request, this.selectedUnitId, this.selectedBusinessId)
       .pipe(
@@ -85,6 +89,7 @@ export class PlanningHistoryList
       .pipe(takeUntil(this.destroy$))
       .subscribe((data) => {
         this.businesses = data;
+        this.cdr.markForCheck();
       });
   }
 
@@ -92,8 +97,24 @@ export class PlanningHistoryList
     this.commonService
       .GetUnitList()
       .pipe(takeUntil(this.destroy$))
-      .subscribe((data) => {
-        this.units = data;
+      .subscribe({
+        next: (data) => {
+          this.units = data ?? [];
+          // Select the first unit by default; with no units, leave it empty.
+          if (this.units.length > 0) {
+            this.selectedUnitId = this.units[0].Id;
+            this.GetBusinessList();
+          }
+          this.unitsLoaded = true;
+          this.cdr.markForCheck();
+          this.retry();
+        },
+        error: () => {
+          this.units = [];
+          this.unitsLoaded = true;
+          this.cdr.markForCheck();
+          this.retry();
+        },
       });
   }
 
