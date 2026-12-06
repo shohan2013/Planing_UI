@@ -2,6 +2,7 @@ import {
   Component,
   OnDestroy,
   OnInit,
+  output,
   signal,
   TemplateRef,
   ViewChild,
@@ -45,6 +46,9 @@ export class MergedPlanning
   extends ServerSideFilteredPaginatedComponent<IMergedPlanningLanding>
   implements OnInit, OnDestroy
 {
+  /** Fired after a plan is saved; the Planning landing moves to the HISTORY tab. */
+  readonly planSaved = output<void>();
+
   private destroy$ = new Subject<void>();
   units: IUnit[];
   businesses: IBusiness[];

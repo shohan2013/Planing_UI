@@ -1,4 +1,4 @@
-import { Component,OnDestroy,signal } from '@angular/core';
+import { Component, OnDestroy, computed, signal } from '@angular/core';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import {
 debounceTime,
@@ -35,8 +35,28 @@ export class Planning implements OnDestroy {
   activeTab = signal<string>('mergeOrSplit');
   renderedTab = signal<string>('mergeOrSplit');
 
+  /** Hint shown at the right of the page header; follows the selected tab. */
+  private readonly tabHints: Record<string, string> = {
+    mergeOrSplit: 'Select DO or Requisition to merge',
+    planning: 'Select a merged to start planning',
+    planningHistory: 'View and edit saved production plans for Delivery Orders',
+  };
+
+  activeHint = computed(() => this.tabHints[this.activeTab()] ?? '');
+
   onTabChange(tab: string) {
     this.activeTab.set(tab);
+    this.tabChange$.next(tab);
+  }
+
+  /**
+   * Switch tab from code (after a successful merge / plan save): render it now,
+   * without the click debounce. Still pushed through tabChange$ so its
+   * distinctUntilChanged stays in sync with the tab on screen.
+   */
+  goToTab(tab: string) {
+    this.activeTab.set(tab);
+    this.renderedTab.set(tab);
     this.tabChange$.next(tab);
   }
 

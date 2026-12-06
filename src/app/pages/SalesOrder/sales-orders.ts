@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable, Subject, takeUntil, tap } from 'rxjs';
@@ -41,6 +41,9 @@ export class DeliveryOrders
   extends ServerSideFilteredPaginatedComponent<IDeliveryOrder>
   implements OnInit, OnDestroy
 {
+  /** Fired after a merge succeeds; the Planning landing moves to the PLANNING tab. */
+  readonly merged = output<void>();
+
   private destroy$ = new Subject<void>();
   private workTypeChange$ = new Subject<void>();
   units: IUnit[];
@@ -416,6 +419,7 @@ export class DeliveryOrders
             this.cartOpen.set(false);
             this.selectedDeliveryOrders.set([]);
             this.retry();
+            this.merged.emit();
           } else {
             // Keep the preview open so the user can adjust and retry.
             this.toaster.error(

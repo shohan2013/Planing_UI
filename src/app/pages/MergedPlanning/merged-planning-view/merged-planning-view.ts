@@ -63,6 +63,7 @@ export class MergedPlanningView implements OnInit, OnDestroy {
 
   @Input() headerId: number | null = null;
   @Output() closeView = new EventEmitter<void>();
+  @Output() planSaved = new EventEmitter<void>();
 
   header = signal<IMergedPlanning | null>(null);
   lines = signal<IMergedPlanningLine[]>([]);
@@ -356,6 +357,7 @@ export class MergedPlanningView implements OnInit, OnDestroy {
           this.toastr.success(response.Message || 'Plan saved successfully');
           this.isSaving.set(false);
           this.close();
+          this.planSaved.emit();
         } else {
           this.toastr.error(response.Message || 'Failed to save plan');
           this.isSaving.set(false);

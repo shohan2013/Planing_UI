@@ -18,7 +18,7 @@ export class MenuService {
 
   GetMenu(request: ServerQueryRequest): Observable<ServerQueryResponse<IMenu>> {
     return this.http.get<ServerQueryResponse<IMenu>>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.Menu}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.Menu}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&PageIndex=${request.page}&PageSize=${request.pageSize}`,
     );
   }
 
