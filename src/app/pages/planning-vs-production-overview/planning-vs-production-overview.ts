@@ -45,11 +45,11 @@ function defaultPageQuery(pageSize = DEFAULT_PAGE_SIZE): ServerQueryRequest {
 function defaultFilter(): IPvpFilter {
   const year = new Date().getFullYear();
   return {
-    UnitId: null,
-    BusinessId: null,
-    CustomerId: null,
-    DeliveryOrderId: null,
-    ItemId: null,
+    UnitId: 0,
+    BusinessId: 0,
+    CustomerId: 0,
+    DeliveryOrderId: 0,
+    ItemId: 0,
     FromDate: `${year}-01-01`,
     ToDate: `${year}-12-31`,
     Status: null,
@@ -189,7 +189,8 @@ export class PlanningVsProductionOverview implements OnInit {
   private liveRefresh(): void {
     // A normal load is already bringing fresh data.
     if (this.loading()) return;
-    if (!environment.production) console.info('[PvP live] re-fetching the current page and totals');
+    if (!environment.production)
+      console.info('[PvP live] re-fetching the current page and totals');
 
     this.liveSub?.unsubscribe();
     this.liveSub = this.service
@@ -202,7 +203,10 @@ export class PlanningVsProductionOverview implements OnInit {
           const { page, pageSize } = this.pageQuery();
           // Orders left this page (e.g. the last ones on the last page): go to the last page.
           if (!rows.length && total > 0 && page > 1) {
-            this.pageQuery.update((q) => ({ ...q, page: Math.ceil(total / pageSize) }));
+            this.pageQuery.update((q) => ({
+              ...q,
+              page: Math.ceil(total / pageSize),
+            }));
             this.load();
             return;
           }
@@ -229,7 +233,11 @@ export class PlanningVsProductionOverview implements OnInit {
    */
   onPageQueryChange(change: Partial<ServerQueryRequest>): void {
     const pageOnly = Object.keys(change).every((k) => k === 'page');
-    this.pageQuery.update((q) => ({ ...q, ...change, ...(pageOnly ? {} : { page: change.page ?? 1 }) }));
+    this.pageQuery.update((q) => ({
+      ...q,
+      ...change,
+      ...(pageOnly ? {} : { page: change.page ?? 1 }),
+    }));
     this.load();
   }
 
@@ -238,8 +246,14 @@ export class PlanningVsProductionOverview implements OnInit {
     this.service.GetOverviewExport(this.filter(), this.pageQuery());
 
   /** Item rows of one delivery order, loaded by the table when the order is expanded. */
-  readonly fetchOrderItems = (deliveryOrderId: number): Observable<IPvpItemRow[]> =>
-    this.service.GetOverviewItems(deliveryOrderId, this.filter(), this.pageQuery().globalSearch);
+  readonly fetchOrderItems = (
+    deliveryOrderId: number,
+  ): Observable<IPvpItemRow[]> =>
+    this.service.GetOverviewItems(
+      deliveryOrderId,
+      this.filter(),
+      this.pageQuery().globalSearch,
+    );
 
   /**
    * Businesses come from the API for the selected unit only; without a unit nothing
@@ -347,7 +361,8 @@ export class PlanningVsProductionOverview implements OnInit {
       )
       .subscribe({
         // IItem also carries UnitId / TypeId / LevelOneId; the search box only needs Id + Name.
-        next: (list) => this.items.set((list ?? []).map(({ Id, Name }) => ({ Id, Name }))),
+        next: (list) =>
+          this.items.set((list ?? []).map(({ Id, Name }) => ({ Id, Name }))),
         error: () => {
           this.items.set([]);
           this.toastr.error('Failed to load items.');
