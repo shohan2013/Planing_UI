@@ -3,7 +3,7 @@ import {ThemeOptions} from '../../../theme-options';
 import {Observable} from 'rxjs';
 import { ConfigService } from '../../../ThemeOptions/store/config.service';
 import { ConfigState } from '../../../ThemeOptions/store/config.state';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 
 import { SideBarService } from 'src/app/core/services/SideBar/side-bar-service';
 import { ISideBarMenu } from 'src/app/core/model/SideBar/SideBar';
@@ -84,9 +84,11 @@ export class SidebarComponent implements OnInit {
   constructor(
     public globals: ThemeOptions,
     private activatedRoute: ActivatedRoute,
+    private router: Router,
     private configService: ConfigService,
-      private sideBarService: SideBarService
-  ) {
+    private sideBarService: SideBarService
+  ) 
+  {
     this.config$ = this.configService.config$;
 
     afterNextRender(() => {
@@ -186,9 +188,25 @@ getSideBarData(): void {
   //     this.globals.sidebarHover.set(false);
   //   }
   // }
-  onNavigate() {
+  // onNavigate() {
+  //   this.globals.toggleSidebarMobile.set(false);
+  //   this.globals.sidebarHover.set(false);
+  // }
+
+  selectedReportSubMenuId: number | null = null;
+
+  onNavigate(subMenuId?: number) {
+    this.selectedReportSubMenuId = subMenuId ?? null;
     this.globals.toggleSidebarMobile.set(false);
     this.globals.sidebarHover.set(false);
+  }
+  openReport(subMenuId: number, subMenuName: string, event: MouseEvent): void {
+    event.preventDefault();
+    this.onNavigate(subMenuId);
+    void this.router.navigate(['/report'], {
+      state: { subMenuId, subMenuName },
+      onSameUrlNavigation: 'reload',
+    });
   }
 
 

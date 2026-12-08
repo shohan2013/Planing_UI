@@ -462,11 +462,15 @@
           @for (submenu of menu.SubMenus; track submenu.SubMenuId) {
             <div class="vsm-item">
               <a
-                [routerLink]="'/' + submenu.RouterLink"
-                routerLinkActive="active-item"
+                [routerLink]="menu.MenuId === 24 ? ['/report'] : ['/' + submenu.RouterLink]"
+                [state]="menu.MenuId === 24 ? { subMenuId: submenu.SubMenuId, subMenuName: submenu.SubMenuName } : {}"
+                [routerLinkActive]="menu.MenuId === 24 ? [] : ['active-item']"
+                [class.active-item]="menu.MenuId === 24 && selectedReportSubMenuId === submenu.SubMenuId"
                 class="vsm-link submenu-link"
-                (click)="onNavigate()"
+                (click)="menu.MenuId === 24 ? openReport(submenu.SubMenuId, submenu.SubMenuName, $event) : onNavigate()"
               >
+
+              
                 @if (submenu.Icon) {
                   <span class="submenu-icon">
                     <i [class]="submenu.Icon"></i>
