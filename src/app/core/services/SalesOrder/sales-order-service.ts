@@ -15,6 +15,7 @@ import {
 import { environment } from 'src/environments/environment';
 import { GlobalConstant } from '../../constants/global.constants';
 import { IApiResponse } from '../../model/Response/ApiResponse';
+import { IDynamicResponseSet } from '../../model/Common/DynamicResponseSet/DynamicResponseSet';
 
 @Injectable({
   providedIn: 'root',
@@ -60,6 +61,26 @@ export class DeliveryOrderService {
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrderLine}/${SOID}?WorkTypeCode=${workTypeCode}`,
     );
   }
+
+
+
+  GetDynamicDOLineDataTest(
+    soIds: number[],
+    workTypeCode: string,
+  ): Observable<IDynamicResponseSet> {
+    const params = new HttpParams().set('workTypeCode', workTypeCode);
+
+    return this.http.post<IDynamicResponseSet>(
+      `${environment.API_URL}SalesOrderLanding/GetDynamicDOLineDataTest`,
+      soIds,
+      { params },
+    );
+  }
+
+
+
+
+  /** ===========================   Merge Orders    ====================================== */
 
   /** GET MergeDeliveryOrder/GetMergePolicies?UnitId=&BusinessId=&WorkTypeCode= */
   GetMergePolicies(

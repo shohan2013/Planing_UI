@@ -1,207 +1,700 @@
+<div class="user-card">
+  <div style="padding-block: 10px"></div>
 
-<div class="bom-form-test">
-
-  <div class="modal-header bom-test-modal-header">
-    <h5 class="modal-title d-flex align-items-center gap-2">
-      @if (formMode() === 'edit') {
-        <img src="assets/icons/edit.svg" width="16" height="16" alt="" />
-        Edit BOM
-      } @else {
-        <img src="assets/icons/create.svg" width="17.5" height="17.5" alt="" />
-        Create BOM
-      }
-    </h5>
-
-    <button type="button" class="btn-close" aria-label="Close" (click)="closeForm()"></button>
-  </div>
-  
-
-
-  <form [formGroup]="formGroup" (ngSubmit)="onSubmit()" novalidate>
-
-    <!-- BOM Information -->
-    <section class="bom-section mb-3">
-      <div class="bom-section-header">
-        <span class="bom-dot bom-dot-primary"></span>
-        Finished Goods Formula/Recipe
-      </div>
-
-      <div class="bom-section-body">
-        <div class="row g-3">
-
-          <div class="col-lg-6 col-md-12">
-            <label class="bom-label" for="bomName">BOM Name</label>
-            <input id="bomName" type="text" class="form-control" formControlName="bomName" placeholder="Enter BOM name" autocomplete="off" />
+  <div class="card-body">
+    <div class="d-flex justify-content-end align-items-center gap-3 mb-3">
+      <div style="width: 20%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-filter"></i>
           </div>
 
-          <div class="col-lg-3 col-md-6">
-            <label class="bom-label" for="itemType">FG Type</label>
-            <select id="itemType" class="form-select" formControlName="itemType">
-              <option [ngValue]="1">FG</option>
-              <option [ngValue]="2">SFG</option>
-            </select>
-          </div>
-
-          <div class="col-lg-3 col-md-6">
-            <label class="bom-label" for="itemName">SFG/FG Name</label>
-            <input id="itemName" type="text" class="form-control" formControlName="itemName" placeholder="Enter SFG / FG name" autocomplete="off" readonly />
-          </div>
-
-          <div class="col-lg-6 col-md-12">
-            <label class="bom-label" for="bomName">BOM Name</label>
-            <input id="bomName" type="text" class="form-control" formControlName="bomName" placeholder="Enter BOM name" autocomplete="off" />
-          </div>
-
+          <select
+            class="form-select"
+            [(ngModel)]="selectedWorkTypeId"
+            (ngModelChange)="onWorkTypeFilterChange()"
+            aria-label="Type"
+          >
+            @for (workType of workTypes; track workType.Id) {
+              <option [ngValue]="workType.Id">
+                {{ workType.Name }}
+              </option>
+            }
+          </select>
         </div>
       </div>
-    </section>
 
-    <!-- Raw Material -->
-    <section class="bom-section mb-3">
-      <div class="bom-section-header">
-        <span class="bom-dot bom-dot-success"></span>
-        Raw Material
-      </div>
-
-      <div class="bom-section-body">
-        <div formGroupName="rawMaterial">
-          <div class="row g-3">
-
-            <div class="col-lg-6 col-md-12">
-              <label class="bom-label" for="rawMaterialName">Raw Material</label>
-              <input id="rawMaterialName" type="text" class="form-control" formControlName="name" placeholder="Search raw material..." autocomplete="off" />
-            </div>
-
-            <div class="col-lg-3 col-md-6">
-              <label class="bom-label" for="uom">UoM</label>
-              <input id="uom" type="text" class="form-control" formControlName="uom" readonly />
-            </div>
-
-            <div class="col-lg-3 col-md-6">
-              <label class="bom-label" for="bomUom">BOM UoM</label>
-              <select id="bomUom" class="form-select" formControlName="bomUom">
-                <option value="KG">KG</option>
-                <option value="PCS">PCS</option>
-                <option value="TON">TON</option>
-              </select>
-            </div>
-
-            <div class="col-lg-3 col-md-6">
-              <label class="bom-label" for="rmQty">Quantity</label>
-              <input id="rmQty" type="number" class="form-control" formControlName="quantity" min="0" />
-            </div>
-
-            <div class="col-lg-3 col-md-6">
-              <label class="bom-label" for="processLoss">Process Loss (%)</label>
-              <div class="input-group">
-                <input id="processLoss" type="number" class="form-control" formControlName="processLoss" min="0" max="100" />
-                <span class="input-group-text">%</span>
-              </div>
-            </div>
-
-            <div class="col-lg-4 col-md-8">
-              <label class="bom-label" for="remarks">Remarks</label>
-              <input id="remarks" type="text" class="form-control" formControlName="remarks" placeholder="Optional remarks" autocomplete="off" />
-            </div>
-
-            <div class="col-lg-2 col-md-4 d-flex align-items-end justify-content-end">
-              <button type="button" class="btn bom-btn-add" (click)="addRawMaterial()"><i class="fa-solid fa-plus me-1"></i> Add</button>
-            </div>
-
+      <div style="width: 20%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-filter"></i>
           </div>
+
+          <select
+            class="form-select"
+            [(ngModel)]="selectedUnitId"
+            (ngModelChange)="onUnitFilterChange()"
+          >
+            @for (unit of units; track unit.Id) {
+              <option [ngValue]="unit.Id">
+                {{ unit.Name }}
+              </option>
+            }
+          </select>
         </div>
-
-        @if (materialLines().length > 0) {
-          <div class="table-responsive mt-3">
-            <table class="custom-table">
-              <thead>
-                <tr>
-                  <th>RAW MATERIAL</th>
-                  <th>QUANTITY</th>
-                  <th>UOM</th>
-                  <th>PROCESS LOSS</th>
-                  <th>REMARKS</th>
-                  <th>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (line of materialLines(); track $index) {
-                  <tr>
-                    <td>{{ line.name }}</td>
-                    <td>{{ line.quantity }}</td>
-                    <td>{{ line.uom || '-' }}</td>
-                    <td>{{ line.processLoss ?? 0 }}%</td>
-                    <td>{{ line.remarks || '-' }}</td>
-                    <td><button type="button" class="btn btn-sm btn-outline-danger" (click)="removeMaterial($index)"><i class="fa-solid fa-trash-can"></i></button></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
-      </div>
-    </section>
-
-    <!-- Resources/Overhead Cost -->
-    <section class="bom-section mb-3">
-      <div class="bom-section-header">
-        <span class="bom-dot bom-dot-warning"></span>
-        Resources/Overhead Cost
       </div>
 
-      <div class="bom-section-body">
-        <div formGroupName="resource">
-          <div class="row g-3">
-
-            <div class="col-lg-6 col-md-12">
-              <label class="bom-label" for="resourceName">Resource Name</label>
-              <input id="resourceName" type="text" class="form-control" formControlName="name" placeholder="Search resource..." autocomplete="off" />
-            </div>
-
-            <div class="col-lg-4 col-md-8">
-              <label class="bom-label" for="resourceQty">Quantity</label>
-              <input id="resourceQty" type="number" class="form-control" formControlName="quantity" min="0" />
-            </div>
-
-            <div class="col-lg-2 col-md-4 d-flex align-items-end justify-content-end">
-              <button type="button" class="btn bom-btn-add" (click)="addResource()"><i class="fa-solid fa-plus me-1"></i> Add</button>
-            </div>
-
+      <div style="width: 25%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-filter"></i>
           </div>
+
+          <select
+            class="form-select"
+            [(ngModel)]="selectedBusinessId"
+            (ngModelChange)="onBusinessFilterChange()"
+          >
+            <option [ngValue]="0">--All Business--</option>
+
+            @for (business of businesses; track business.Id) {
+              <option [ngValue]="business.Id">
+                {{ business.Name }}
+              </option>
+            }
+          </select>
         </div>
-
-        @if (resourceLines().length > 0) {
-          <div class="table-responsive mt-3">
-            <table class="custom-table">
-              <thead>
-                <tr>
-                  <th>RESOURCE</th>
-                  <th>QUANTITY</th>
-                  <th>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (line of resourceLines(); track $index) {
-                  <tr>
-                    <td>{{ line.name }}</td>
-                    <td>{{ line.quantity }}</td>
-                    <td><button type="button" class="btn btn-sm btn-outline-danger" (click)="removeResource($index)"><i class="fa-solid fa-trash-can"></i></button></td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }
       </div>
-    </section>
 
-    @if (message()) {
-      <div class="alert alert-info" role="status">{{ message() }}</div>
-    }
+      <div style="width: 50%">
+        <div class="input-group">
+          <div class="input-group-text">
+            <i class="fa-solid fa-magnifying-glass"></i>
+          </div>
 
-    <div class="d-flex justify-content-end">
-      <button type="submit" class="btn bom-btn-submit" [disabled]="formGroup.invalid"><i class="fa-solid fa-check me-1"></i> Submit</button>
+          <input
+            type="text"
+            class="form-control"
+            [placeholder]="
+              selectedWorkTypeCode === 'REQ'
+                ? 'Search Requisitions...'
+                : 'Search Delivery Orders...'
+            "
+            [ngModel]="globalSearch()"
+            (ngModelChange)="updateSearch($event)"
+          />
+        </div>
+      </div>
     </div>
 
-  </form>
+    @if (error()) {
+      <div
+        class="alert alert-danger d-flex justify-content-between align-items-center"
+      >
+        <span>{{ error() }}</span>
+
+        <button
+          type="button"
+          class="btn btn-danger btn-sm"
+          (click)="retry()"
+        >
+          Retry
+        </button>
+      </div>
+    }
+
+    <div class="table-responsive">
+      <table class="custom-table">
+        <thead>
+          <tr>
+            <th class="g-sl-column">
+              <input
+                type="checkbox"
+                [checked]="isAllSelected()"
+                (change)="toggleAll($event)"
+              />
+            </th>
+
+            <th class="text-nowrap">
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'REQUISITION CODE'
+                  : 'DO CODE'
+              }}
+            </th>
+
+            <th>CREATED DATE</th>
+            <th class="g-fit-column" style="--g-col-min: 110px">
+              UNIT
+            </th>
+            <th class="g-fit-column" style="--g-col-min: 110px">
+              BUSINESS
+            </th>
+
+            @if (selectedWorkTypeCode !== 'REQ') {
+              <th>CUSTOMER NAME</th>
+            }
+
+            <th>TOTAL QUANTITY</th>
+
+            <th class="text-nowrap">
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'REQUEST REQUISITION DATE'
+                  : 'REQUEST DELIVERY DATE'
+              }}
+            </th>
+
+            <th class="g-action-column">ACTION</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (isLoading()) {
+            <tr>
+              <td
+                [attr.colspan]="
+                  selectedWorkTypeCode === 'REQ' ? 8 : 9
+                "
+                class="text-center py-5"
+              >
+                <span
+                  class="spinner-border spinner-border-sm me-2"
+                  aria-hidden="true"
+                ></span>
+
+                {{
+                  selectedWorkTypeCode === 'REQ'
+                    ? 'Loading Requisitions...'
+                    : 'Loading Delivery Orders...'
+                }}
+              </td>
+            </tr>
+          } @else if (paginatedItems().length === 0) {
+            <tr>
+              <td
+                [attr.colspan]="
+                  selectedWorkTypeCode === 'REQ' ? 8 : 9
+                "
+                class="text-center py-5"
+              >
+                <i
+                  class="fas fa-folder-open fa-4x text-secondary mb-3"
+                ></i>
+                <br />
+                <h6>No Records Found.</h6>
+              </td>
+            </tr>
+          } @else {
+            @for (
+              item of paginatedItems();
+              track item.SOID
+            ) {
+              <tr>
+                <td class="g-sl-column">
+                  <input
+                    type="checkbox"
+                    [checked]="isSelected(item.SOID)"
+                    (change)="toggleSelection(item, $event)"
+                  />
+                </td>
+
+                <td>{{ item.Code }}</td>
+
+                <td>
+                  <div
+                    class="g-truncate"
+                    [title]="item.CreatedDate | dateTime"
+                  >
+                    {{ item.CreatedDate | dateTime }}
+                  </div>
+                </td>
+
+                <td>{{ item.Unit }}</td>
+                <td>{{ item.Business }}</td>
+
+                @if (selectedWorkTypeCode !== 'REQ') {
+                  <td>
+                    <div
+                      class="g-truncate"
+                      [title]="item.CustomerName"
+                    >
+                      {{ item.CustomerName }}
+                    </div>
+                  </td>
+                }
+
+                <td>{{ item.TotalQuantity }}</td>
+
+                <td>
+                  <div
+                    class="g-truncate"
+                    [title]="item.ReqDeliveryDate | dateTime"
+                  >
+                    {{ item.ReqDeliveryDate | dateTime }}
+                  </div>
+                </td>
+
+                <td class="g-action-column">
+                  <div class="action-buttons">
+                    <button
+                      type="button"
+                      class="action-btn btn-view"
+                      title="View"
+                      (click)="openView(item)"
+                    >
+                      <i
+                        class="fa-solid fa-magnifying-glass-plus"
+                      ></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-footer">
+      <app-pagination
+        [(currentPage)]="currentPage"
+        [(pageSize)]="pageSize"
+        [totalItems]="totalItems()"
+        (pageChanged)="onPageChange($event)"
+        (pageSizeChanged)="onPageSizeChange($event)"
+      ></app-pagination>
+    </div>
+  </div>
 </div>
+
+@if (selectedDeliveryOrders().length > 0) {
+  <button
+    type="button"
+    class="selection-cart-trigger"
+    (click)="toggleCart()"
+    title="View selected Delivery Orders"
+  >
+    <i class="fa-solid fa-cart-shopping"></i>
+
+    <span class="cart-badge">
+      {{ selectedDeliveryOrders().length }}
+    </span>
+  </button>
+}
+
+<app-delivery-orders-cart
+  [isOpen]="cartOpen()"
+  [selectedOrders]="selectedDeliveryOrders()"
+  [workTypeCode]="selectedWorkTypeCode"
+  [policies]="mergePolicies()"
+  [policiesLoading]="mergePoliciesLoading()"
+  [policiesError]="mergePoliciesError()"
+  [isMerging]="isMerging()"
+  (closeCart)="closeCart()"
+  (removeOrder)="removeSelection($event)"
+  (reloadPolicies)="loadMergePolicies(true)"
+  (nextStep)="openMergePreview($event)"
+></app-delivery-orders-cart>
+
+@if (mergePreviewRequest()) {
+  <app-merge-preview
+    [request]="mergePreviewRequest()"
+    [orders]="selectedDeliveryOrders()"
+    [policyName]="mergePreviewPolicyName()"
+    [workTypeCode]="selectedWorkTypeCode"
+    [isMerging]="isMerging()"
+    (confirm)="confirmMerge($event)"
+    (closePreview)="closeMergePreview()"
+  ></app-merge-preview>
+}
+
+@if (viewOpen() && OrderForView()) {
+  @let order = header();
+
+  <div
+    class="do-view-backdrop"
+    (click)="closeView()"
+  ></div>
+
+  <div
+    class="do-view-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="do-view-title"
+  >
+    <div class="do-view-header">
+      <div class="do-title-section">
+        <div class="do-title-icon">
+          <i class="fa-solid fa-truck-fast"></i>
+        </div>
+
+        <div>
+          <h5 id="do-view-title">
+            {{
+              selectedWorkTypeCode === 'REQ'
+                ? 'Requisition Details'
+                : 'Delivery Order Details'
+            }}
+          </h5>
+
+          <div class="do-code">
+            {{ order?.Code || '...' }}
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="do-close-btn"
+        (click)="closeView()"
+        title="Close"
+        aria-label="Close"
+      >
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="do-view-body">
+      <section class="do-section">
+        <div class="section-heading">
+          <div class="section-heading-icon">
+            <i class="fa-solid fa-circle-info"></i>
+          </div>
+
+          <div>
+            <h6>
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'Requisition Information'
+                  : 'Order Information'
+              }}
+            </h6>
+
+            <span>
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'Basic requisition information'
+                  : 'Basic delivery order information'
+              }}
+            </span>
+          </div>
+        </div>
+
+        @if (headerLoading()) {
+          <div class="loading-container">
+            <span
+              class="spinner-border me-2"
+              aria-hidden="true"
+            ></span>
+            <span class="loading-text">
+              Loading
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'Requisition'
+                  : 'Delivery Order'
+              }}
+              Information...
+            </span>
+          </div>
+        } @else if (headerError() || !order) {
+          <div class="no-lines">
+            <div class="no-lines-icon">
+              <i
+                class="fa-solid fa-triangle-exclamation"
+              ></i>
+            </div>
+
+            <h6>Information Not Available</h6>
+
+            <p>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                (click)="GetOrderHeader()"
+              >
+                Retry
+              </button>
+            </p>
+          </div>
+        } @else {
+          <div class="info-grid">
+            <div class="info-item">
+              <span class="info-label">
+                {{
+                  selectedWorkTypeCode === 'REQ'
+                    ? 'Requisition No.'
+                    : 'Delivery Order'
+                }}
+              </span>
+
+              <strong class="info-value highlight">
+                {{ order.Code }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                Created Date
+              </span>
+
+              <strong class="info-value">
+                @if (order.CreatedDate) {
+                  <i
+                    class="fa-regular fa-calendar-days"
+                  ></i>
+                  {{ order.CreatedDate | dateTime }}
+                } @else {
+                  <span class="text-muted">
+                    Not specified
+                  </span>
+                }
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                Request Delivery Date
+              </span>
+
+              <strong class="info-value">
+                @if (order.ReqDeliveryDate) {
+                  <i
+                    class="fa-regular fa-calendar-check"
+                  ></i>
+                  {{ order.ReqDeliveryDate | dateTime }}
+                } @else {
+                  <span class="text-muted">
+                    Not specified
+                  </span>
+                }
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">
+                {{
+                  selectedWorkTypeCode === 'REQ'
+                    ? 'Requester'
+                    : 'Customer'
+                }}
+              </span>
+
+              <strong class="info-value">
+                {{ order.CustomerName || 'Not specified' }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">Unit</span>
+              <strong class="info-value">
+                {{ order.Unit }}
+              </strong>
+            </div>
+
+            <div class="info-item">
+              <span class="info-label">Business</span>
+              <strong class="info-value">
+                {{ order.Business || 'Not specified' }}
+              </strong>
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="do-summary">
+        <div class="summary-item">
+          <div class="summary-icon">
+            <i class="fa-solid fa-boxes-stacked"></i>
+          </div>
+
+          <div>
+            <span>Total Items</span>
+            <strong>{{ lines().length }}</strong>
+          </div>
+        </div>
+
+        <div class="summary-divider"></div>
+
+        <div class="summary-item">
+          <div class="summary-icon amount-icon">
+            <i class="fa-solid fa-scale-balanced"></i>
+          </div>
+
+          <div>
+            <span>Total Quantity</span>
+            <strong>
+              {{ totalQuantity | number: '1.0-2' }}
+            </strong>
+          </div>
+        </div>
+      </section>
+
+      <section class="do-section">
+        <div class="section-heading">
+          <div class="section-heading-icon">
+            <i class="fa-solid fa-list"></i>
+          </div>
+
+          <div>
+            <h6>Order Items</h6>
+
+            <span>
+              {{
+                selectedWorkTypeCode === 'DO'
+                  ? 'Products included in this delivery order'
+                  : 'Products included in this requisition'
+              }}
+            </span>
+          </div>
+        </div>
+
+        @if (viewLinesLoading()) {
+          <div class="loading-container">
+            <span
+              class="spinner-border me-2"
+              aria-hidden="true"
+            ></span>
+
+            <span class="loading-text">
+              Loading
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'Requisition'
+                  : 'Delivery Order'
+              }}
+              Items...
+            </span>
+          </div>
+        } @else if (lines().length > 0) {
+          <div class="do-lines-wrapper">
+            <div class="table-responsive">
+              <table class="do-lines-table">
+                <thead>
+                  <tr>
+                    <th class="serial-column">#</th>
+                    <th class="type-column">
+                      PRODUCT TYPE
+                    </th>
+                    <th>PRODUCT</th>
+                    <th class="size-column">SIZE</th>
+                    <th class="uom-column">UOM</th>
+                    <th class="quantity-column">
+                      QUANTITY
+                    </th>
+                    <th class="priority-column">
+                      PRIORITY
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  @for (
+                    line of lines();
+                    track line.ID;
+                    let i = $index
+                  ) {
+                    <tr>
+                      <td class="serial-column">
+                        {{ i + 1 }}
+                      </td>
+
+                      <td class="type-column">
+                        {{ line.ProductType || '-' }}
+                      </td>
+
+                      <td>
+                        <div class="product-info">
+                          <div class="product-icon">
+                            <i class="fa-solid fa-box"></i>
+                          </div>
+
+                          <div class="product-text">
+                            <span>
+                              {{ line.ProductName }}
+                            </span>
+
+                            @if (line.ProductId) {
+                              <small class="product-id">
+                                Product ID :
+                                {{ line.ProductId }}
+                              </small>
+                            }
+                          </div>
+                        </div>
+                      </td>
+
+                      <td class="size-column">
+                        {{ line.Size || '-' }}
+                      </td>
+
+                      <td class="uom-column">
+                        {{ line.Uom || '-' }}
+                      </td>
+
+                      <td class="quantity-column">
+                        <strong>
+                          {{
+                            line.Quantity
+                              | number: '1.0-2'
+                          }}
+                        </strong>
+                      </td>
+
+                      <td class="priority-column">
+                        {{
+                          line.PriorityName || '-'
+                        }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        } @else {
+          <div class="no-lines">
+            <div class="no-lines-icon">
+              <i class="fa-solid fa-box-open"></i>
+            </div>
+
+            <h6>No Order Items</h6>
+
+            <p>
+              No product details are available for this
+              {{
+                selectedWorkTypeCode === 'REQ'
+                  ? 'requisition'
+                  : 'delivery order'
+              }}.
+            </p>
+          </div>
+        }
+      </section>
+    </div>
+
+    <div class="do-view-footer">
+      <div class="footer-info">
+        <i class="fa-solid fa-circle-info"></i>
+
+        <span>
+          {{
+            selectedWorkTypeCode === 'REQ'
+              ? 'Requisition No.'
+              : 'Delivery Order'
+          }}:
+          {{ order?.Code || '-' }}
+        </span>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-secondary close-footer-btn"
+        (click)="closeView()"
+      >
+        <i class="fa-solid fa-xmark me-1"></i>
+        Close
+      </button>
+    </div>
+  </div>
+}
