@@ -14,7 +14,7 @@ export const PVP_STATUS_LABELS: Record<PvpStatus, string> = {
   [PvpStatus.PartiallyPlanned]: 'Partially Planned',
   [PvpStatus.FullyPlanned]: 'Fully Planned',
   [PvpStatus.InProduction]: 'In Production',
-  [PvpStatus.Completed]: 'Completed',
+  [PvpStatus.Completed]: 'Produced',
 };
 
 /** Status dropdown options: `id` is sent to the API, `name` is shown. */

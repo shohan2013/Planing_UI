@@ -8,7 +8,9 @@
       [items]="units()"
       bindLabel="Name"
       bindValue="Id"
-      placeholder="All Units"
+      [placeholder]="units().length ? 'Select Unit' : 'No units available'"
+      [clearable]="false"
+      notFoundText="No units available"
       [ngModel]="draft().UnitId"
       (ngModelChange)="onUnitChange($event)"
     ></ng-select>
@@ -172,7 +174,7 @@
   </div>
 
   <div class="pvp-actions">
-    <button type="submit" class="btn btn-success btn-shadow pvp-btn" [disabled]="loading()">
+    <button type="submit" class="btn btn-success btn-shadow pvp-btn" [disabled]="loading() || !draft().UnitId">
       @if (loading()) {
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
       } @else {
@@ -180,7 +182,7 @@
       }
       Apply
     </button>
-    <button type="button" class="btn btn-secondary pvp-btn" (click)="reset.emit()" [disabled]="loading()">
+    <button type="button" class="btn btn-secondary pvp-btn" (click)="reset.emit()" [disabled]="loading() || !units().length">
       <i class="fas fa-redo-alt"></i>
       Reset
     </button>
