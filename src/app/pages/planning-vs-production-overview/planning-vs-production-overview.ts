@@ -281,6 +281,11 @@ export class PlanningVsProductionOverview implements OnInit {
       ...change,
       ...(pageOnly ? {} : { page: change.page ?? 1 }),
     }));
+    this.pageQuery.update((q) => ({
+      ...q,
+      ...change,
+      ...(pageOnly ? {} : { page: change.page ?? 1 }),
+    }));
     this.load();
   }
 

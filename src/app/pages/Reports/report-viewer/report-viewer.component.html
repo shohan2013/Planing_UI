@@ -1,0 +1,25 @@
+<div class="report-viewer">
+  <div class="report-card">
+    <div class="report-viewer-header">
+      <h5>
+        <i class="fa-solid fa-print" aria-hidden="true"></i>
+        <span>{{ reportTitle() }}</span>
+      </h5>
+    </div>
+
+    <div class="report-card-body">
+      @if (loading()) {
+        <p class="report-message" role="status">Loading report...</p>
+      } @else if (error()) {
+        <p class="report-message report-error" role="alert">{{ error() }}</p>
+      } @else if (safeReportUrl(); as url) {
+        <iframe
+          class="report-frame"
+          [src]="url"
+          title="Report viewer"
+          referrerpolicy="no-referrer"
+        ></iframe>
+      }
+    </div>
+  </div>
+</div>

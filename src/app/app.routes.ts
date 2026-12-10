@@ -118,13 +118,6 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./pages/MasterConfiguration/master-configuration').then((m) => m.MasterConfiguration),
       },
-      {
-        path: 'testreport',
-        loadComponent: () =>
-          import('./pages/Reports/test-report/test-report.component').then(
-            (m) => m.TestReportComponent,
-          ),
-      },
       
       {
         path: 'planning',
@@ -140,14 +133,14 @@ export const routes: Routes = [
       },
 
 
-{
-  path: 'qq',
-  pathMatch: 'full',
-  loadComponent: () =>
-    import('./pages/MasterConfiguration/Test/bom-form-test').then(
-      (m) => m.BomFormTest,
-    ),
-},
+      {
+        path: 'qq',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/MasterConfiguration/Test/bom-form-test').then(
+            (m) => m.BomFormTest,
+          ),
+      },
 
 
 
@@ -264,6 +257,21 @@ export const routes: Routes = [
       },
     ],
   },
+
+
+ //////////////////////////////////////////////////////////////////////
+  {
+    path: 'report',
+    component: BaseLayoutComponent,
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./pages/Reports/report-viewer/report-viewer.component').then( (m) => m.ReportViewerComponent,),
+      },
+    ],
+  },
+
+
 
   //////////////////////////////////////////////////////////////////////
 

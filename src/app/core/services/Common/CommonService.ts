@@ -32,6 +32,8 @@ import { IActiveRole } from '../../model/Role/Role';
 import { IWorkType } from '../../model/WorkType/WorkType';
 import { IWareHouse } from '../../model/Common/WareHouse/WareHouse';
 import { IPlannerUoM } from '../../model/Common/UOM/PlannerUoM';
+import { IReportUrl } from '../../model/Report/ReportUrl';
+
 
 @Injectable({
   providedIn: 'root',
@@ -39,6 +41,12 @@ import { IPlannerUoM } from '../../model/Common/UOM/PlannerUoM';
 export class CommonService {
   private readonly enroll = Number(localStorage.getItem('Enroll'));
   constructor(private http: HttpClient) {}
+
+
+
+  GetAuthorizedReportUrl(subMenuId: number, enroll: number): Observable<IReportUrl> {
+    return this.http.get<IReportUrl>( `${environment.API_URL}Common/ReportURL`, { params: { subMenuId, enroll } }, );
+  }
 
   GetEmpData(enroll: string): Observable<IEmpViewInfo[]> {
     return this.http.get<IEmpViewInfo[]>(
