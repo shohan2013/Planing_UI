@@ -42,17 +42,30 @@ function defaultPageQuery(pageSize = DEFAULT_PAGE_SIZE): ServerQueryRequest {
   return { page: 1, pageSize, globalSearch: '', sortBy: null, sortOrder: null };
 }
 
-/** Filter defaults; the unit is always one from the list (the first), never "all units". */
+/** Local `yyyy-MM-dd` (toISOString would shift the day by the UTC offset). */
+function toIsoDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Filter defaults: the last month up to today. The unit is always one from the
+ * list (the first), never "all units".
+ */
 function defaultFilter(unitId: number | null = null): IPvpFilter {
-  const year = new Date().getFullYear();
+  const today = new Date();
+  const monthAgo = new Date(today);
+  monthAgo.setMonth(monthAgo.getMonth() - 1);
+  // 31 Mar - 1 month rolls over to 3 Mar; clamp to the last day of the previous month.
+  if (monthAgo.getDate() !== today.getDate()) monthAgo.setDate(0);
   return {
     UnitId: unitId,
     BusinessId: null,
     CustomerId: 0,
     DeliveryOrderId: 0,
     ItemId: 0,
-    FromDate: `${year}-01-01`,
-    ToDate: `${year}-12-31`,
+    FromDate: toIsoDate(monthAgo),
+    ToDate: toIsoDate(today),
     Status: null,
   };
 }
@@ -344,8 +357,8 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Delivery orders are searched only by typed prefix once both unit and business
-   * are selected; customer is optional (0 = all customers). Without a prefix
+   * Delivery orders are searched only by typed prefix once a unit is selected;
+   * business and customer are optional (0 = all). Without a prefix
    * nothing is fetched.
    */
   loadDeliveryOrders(scope: IPvpDeliveryOrderScope): void {

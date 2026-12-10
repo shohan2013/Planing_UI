@@ -421,18 +421,6 @@ th.pvp-num .pvp-th {
   color: #334155;
 }
 
-// Fixed width: long customer names wrap instead of widening the column.
-// Nested under .pvp-table to beat its `td { white-space: nowrap }`.
-.pvp-table .pvp-customer {
-  width: 200px;
-  min-width: 200px;
-  max-width: 200px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.3;
-  color: #334155;
-}
-
 /* Row levels */
 .pvp-row {
   cursor: default;
@@ -673,10 +661,105 @@ th.pvp-num .pvp-th {
   }
 }
 
+/* ---------- New row from a live update (pvp-row--new, ~6s) ---------- */
+// Fades in, then a soft blue background and a left accent bar fade back to normal.
+// Duration matches NEW_ROW_MS in pvp-overview-table.ts.
+$pvp-new: #2563eb;
+
+.pvp-table .pvp-row--new {
+  animation:
+    pvp-new-row-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    pvp-new-row-bg 6s ease-out both;
+
+  > td:first-child {
+    animation: pvp-new-row-bar 6s ease-out both;
+  }
+}
+
+.pvp-new-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: $pvp-new;
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+  animation: pvp-new-badge 6s ease-out both;
+}
+
+// Opacity only: a transform on the <tr> would break the sticky first column while it runs.
+@keyframes pvp-new-row-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+// No 100% frame: fades back to the row's own background (white item / grey order row).
+@keyframes pvp-new-row-bg {
+  0%,
+  40% {
+    background-color: #dbeafe;
+  }
+}
+
+@keyframes pvp-new-row-bar {
+  0%,
+  60% {
+    box-shadow: inset 4px 0 0 $pvp-new;
+  }
+  100% {
+    box-shadow: inset 4px 0 0 transparent;
+  }
+}
+
+@keyframes pvp-new-badge {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  6% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  10% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+  }
+  25% {
+    box-shadow: 0 0 0 6px rgba(37, 99, 235, 0);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pvp-table td.pvp-flash--up,
   .pvp-table td.pvp-flash--down {
     animation-duration: 0.01ms;
+  }
+
+  // No movement: keep just the static highlight while the row is new.
+  .pvp-table .pvp-row--new,
+  .pvp-table .pvp-row--new > td:first-child,
+  .pvp-new-badge {
+    animation: none;
+  }
+
+  .pvp-table .pvp-row--new {
+    background-color: #eff6ff;
   }
 
   .pvp-live__dot {
