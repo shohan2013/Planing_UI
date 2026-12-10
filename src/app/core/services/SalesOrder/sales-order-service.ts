@@ -15,7 +15,7 @@ import {
 import { environment } from 'src/environments/environment';
 import { GlobalConstant } from '../../constants/global.constants';
 import { IApiResponse } from '../../model/Response/ApiResponse';
-import { IDynamicResponseSet } from '../../model/Common/DynamicResponseSet/DynamicResponseSet';
+import { IDynamicPaginatedResponseSet, IDynamicResponseSet } from '../../model/Common/DynamicResponseSet/DynamicResponseSet';
 
 @Injectable({
   providedIn: 'root',
@@ -64,10 +64,23 @@ export class DeliveryOrderService {
 
 
 
-  GetDynamicDOLineDataTest(
-    soIds: number[],
-    workTypeCode: string,
-  ): Observable<IDynamicResponseSet> {
+
+    GetDynamicDODataTest( request: ServerQueryRequest, unitId: number, businessId: number, workTypeId: number, ): Observable<IDynamicPaginatedResponseSet> {
+      const params = new HttpParams()
+        .set('GlobalSearch', request.globalSearch ?? '')
+        .set('PageIndex', request.page)
+        .set('PageSize', request.pageSize)
+        .set('UnitId', unitId)
+        .set('BusinessId', businessId)
+        .set('WorkTypeId', workTypeId);
+
+      return this.http.get<IDynamicPaginatedResponseSet>(
+        `${environment.API_URL}SalesOrderLanding/GetDynamicDODataTest`,
+        { params },
+      );
+    }
+
+  GetDynamicDOLineDataTest( soIds: number[], workTypeCode: string, ): Observable<IDynamicResponseSet> {
     const params = new HttpParams().set('workTypeCode', workTypeCode);
 
     return this.http.post<IDynamicResponseSet>(

@@ -115,35 +115,9 @@
               />
             </th>
 
-            <th class="text-nowrap">
-              {{
-                selectedWorkTypeCode === 'REQ'
-                  ? 'REQUISITION CODE'
-                  : 'DO CODE'
-              }}
-            </th>
-
-            <th>CREATED DATE</th>
-            <th class="g-fit-column" style="--g-col-min: 110px">
-              UNIT
-            </th>
-            <th class="g-fit-column" style="--g-col-min: 110px">
-              BUSINESS
-            </th>
-
-            @if (selectedWorkTypeCode !== 'REQ') {
-              <th>CUSTOMER NAME</th>
+            @for (column of visibleHeaderColumns(); track column.key) {
+              <th [title]="column.key">{{ column.label }}</th>
             }
-
-            <th>TOTAL QUANTITY</th>
-
-            <th class="text-nowrap">
-              {{
-                selectedWorkTypeCode === 'REQ'
-                  ? 'REQUEST REQUISITION DATE'
-                  : 'REQUEST DELIVERY DATE'
-              }}
-            </th>
 
             <th class="g-action-column">ACTION</th>
           </tr>
@@ -152,44 +126,21 @@
         <tbody>
           @if (isLoading()) {
             <tr>
-              <td
-                [attr.colspan]="
-                  selectedWorkTypeCode === 'REQ' ? 8 : 9
-                "
-                class="text-center py-5"
-              >
-                <span
-                  class="spinner-border spinner-border-sm me-2"
-                  aria-hidden="true"
-                ></span>
-
-                {{
-                  selectedWorkTypeCode === 'REQ'
-                    ? 'Loading Requisitions...'
-                    : 'Loading Delivery Orders...'
-                }}
+              <td [attr.colspan]="visibleHeaderColumns().length + 2" class="text-center py-5">
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Loading...
               </td>
             </tr>
           } @else if (paginatedItems().length === 0) {
             <tr>
-              <td
-                [attr.colspan]="
-                  selectedWorkTypeCode === 'REQ' ? 8 : 9
-                "
-                class="text-center py-5"
-              >
-                <i
-                  class="fas fa-folder-open fa-4x text-secondary mb-3"
-                ></i>
+              <td [attr.colspan]="visibleHeaderColumns().length + 2" class="text-center py-5">
+                <i class="fas fa-folder-open fa-4x text-secondary mb-3"></i>
                 <br />
                 <h6>No Records Found.</h6>
               </td>
             </tr>
           } @else {
-            @for (
-              item of paginatedItems();
-              track item.SOID
-            ) {
+            @for (item of paginatedItems(); track item.SOID) {
               <tr>
                 <td class="g-sl-column">
                   <input
@@ -199,41 +150,15 @@
                   />
                 </td>
 
-                <td>{{ item.Code }}</td>
-
-                <td>
-                  <div
-                    class="g-truncate"
-                    [title]="item.CreatedDate | dateTime"
-                  >
-                    {{ item.CreatedDate | dateTime }}
-                  </div>
-                </td>
-
-                <td>{{ item.Unit }}</td>
-                <td>{{ item.Business }}</td>
-
-                @if (selectedWorkTypeCode !== 'REQ') {
+                @for (column of visibleHeaderColumns(); track column.key) {
                   <td>
-                    <div
-                      class="g-truncate"
-                      [title]="item.CustomerName"
-                    >
-                      {{ item.CustomerName }}
-                    </div>
+                    @if (column.sqlType.startsWith('datetime') || column.sqlType === 'date') {
+                      {{ headerDateValue(item, column.key) | dateTime }}
+                    } @else {
+                      {{ headerCellValue(item, column.key) }}
+                    }
                   </td>
                 }
-
-                <td>{{ item.TotalQuantity }}</td>
-
-                <td>
-                  <div
-                    class="g-truncate"
-                    [title]="item.ReqDeliveryDate | dateTime"
-                  >
-                    {{ item.ReqDeliveryDate | dateTime }}
-                  </div>
-                </td>
 
                 <td class="g-action-column">
                   <div class="action-buttons">
@@ -243,9 +168,7 @@
                       title="View"
                       (click)="openView(item)"
                     >
-                      <i
-                        class="fa-solid fa-magnifying-glass-plus"
-                      ></i>
+                      <i class="fa-solid fa-magnifying-glass-plus"></i>
                     </button>
                   </div>
                 </td>
@@ -510,7 +433,7 @@
 
           <div>
             <span>Total Items</span>
-            <strong>{{ lines().length }}</strong>
+            <strong>{{ lineResult()?.Rows?.length ?? 0 }}</strong>
           </div>
         </div>
 
@@ -566,86 +489,52 @@
               Items...
             </span>
           </div>
-        } @else if (lines().length > 0) {
+        } @else if (viewLinesError()) {
+          <div class="no-lines">
+            <div class="no-lines-icon">
+              <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+
+            <h6>Could Not Load Order Items</h6>
+
+            <p>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                (click)="GetOrderDetails()"
+              >
+                Retry
+              </button>
+            </p>
+          </div>
+        } @else if (lineResult()?.Rows?.length) {
           <div class="do-lines-wrapper">
             <div class="table-responsive">
               <table class="do-lines-table">
                 <thead>
                   <tr>
                     <th class="serial-column">#</th>
-                    <th class="type-column">
-                      PRODUCT TYPE
-                    </th>
-                    <th>PRODUCT</th>
-                    <th class="size-column">SIZE</th>
-                    <th class="uom-column">UOM</th>
-                    <th class="quantity-column">
-                      QUANTITY
-                    </th>
-                    <th class="priority-column">
-                      PRIORITY
-                    </th>
+
+                    @for (column of visibleLineColumns(); track column.key) {
+                      <th [title]="column.key">
+                        {{ column.label }}
+                      </th>
+                    }
                   </tr>
                 </thead>
 
                 <tbody>
                   @for (
-                    line of lines();
-                    track line.ID;
+                    row of lineResult()!.Rows;
+                    track row['ID'];
                     let i = $index
                   ) {
                     <tr>
-                      <td class="serial-column">
-                        {{ i + 1 }}
-                      </td>
+                      <td class="serial-column">{{ i + 1 }}</td>
 
-                      <td class="type-column">
-                        {{ line.ProductType || '-' }}
-                      </td>
-
-                      <td>
-                        <div class="product-info">
-                          <div class="product-icon">
-                            <i class="fa-solid fa-box"></i>
-                          </div>
-
-                          <div class="product-text">
-                            <span>
-                              {{ line.ProductName }}
-                            </span>
-
-                            @if (line.ProductId) {
-                              <small class="product-id">
-                                Product ID :
-                                {{ line.ProductId }}
-                              </small>
-                            }
-                          </div>
-                        </div>
-                      </td>
-
-                      <td class="size-column">
-                        {{ line.Size || '-' }}
-                      </td>
-
-                      <td class="uom-column">
-                        {{ line.Uom || '-' }}
-                      </td>
-
-                      <td class="quantity-column">
-                        <strong>
-                          {{
-                            line.Quantity
-                              | number: '1.0-2'
-                          }}
-                        </strong>
-                      </td>
-
-                      <td class="priority-column">
-                        {{
-                          line.PriorityName || '-'
-                        }}
-                      </td>
+                      @for (column of visibleLineColumns(); track column.key) {
+                        <td>{{ row[column.key] ?? '-' }}</td>
+                      }
                     </tr>
                   }
                 </tbody>
@@ -659,15 +548,7 @@
             </div>
 
             <h6>No Order Items</h6>
-
-            <p>
-              No product details are available for this
-              {{
-                selectedWorkTypeCode === 'REQ'
-                  ? 'requisition'
-                  : 'delivery order'
-              }}.
-            </p>
+            <p>No line details are available for this order.</p>
           </div>
         }
       </section>

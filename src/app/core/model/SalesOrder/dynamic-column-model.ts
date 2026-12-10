@@ -84,3 +84,25 @@ export const SALES_ORDER_LINE_COLUMNS = [
   { key: 'intDeletedBy', label: '' },
   { key: 'dteDeteleDate', label: 'Deleted Date' }
 ] as const satisfies readonly DynamicColumnDisplay[];
+
+
+
+
+
+export const SALES_ORDER_HEADER_COLUMNS = [
+  { key: 'SOID', label: '' }, // row ID PK
+
+  { key: 'DOCode', label: 'DO Code' },
+  { key: 'REQCode', label: 'Requisition Code' },
+  { key: 'COFCode', label: 'COF Code' },
+  
+  { key: 'CreatedDate', label: 'Created Date' },
+  { key: 'UnitID', label: '' },
+  { key: 'Unit', label: 'Unit' },
+  { key: 'BusinessID', label: '' },
+  { key: 'Business', label: 'Business' },
+  { key: 'CustomerID', label: '' },
+  { key: 'CustomerName', label: 'Customer Name' },
+  { key: 'TotalQuantity', label: 'Total Quantity' },
+  { key: 'ReqDeliveryDate', label: 'Request Delivery Date' },
+] as const satisfies readonly DynamicColumnDisplay[];

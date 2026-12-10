@@ -1,6 +1,7 @@
 import {
   ChangeDetectorRef,
   Component,
+    computed,
   inject,
   OnDestroy,
   OnInit,
@@ -12,6 +13,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import {
   finalize,
+  map,
   NEVER,
   Observable,
   of,
@@ -29,10 +31,18 @@ import {
 import { IUnit } from 'src/app/core/model/Common/Unit/Unit';
 import {
   IDeliveryOrder,
-  IDeliveryOrderLine,
   IMergeDeliveryOrderRequest,
   IMergePolicy,
 } from 'src/app/core/model/SalesOrder/sales-order-model';
+import {
+  IDynamicResponseColumn,
+  IDynamicResponseSet,
+} from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
+import {
+  SALES_ORDER_HEADER_COLUMNS,
+  SALES_ORDER_LINE_COLUMNS,
+} from 'src/app/core/model/SalesOrder/dynamic-column-model';
+import { resolveDynamicColumns } from 'src/app/core/utils/resolve-dynamic-columns';
 import { ServerSideFilteredPaginatedComponent } from 'src/app/core/server-side-filtered-paginated/server-side-filtered-paginated.component';
 import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
@@ -43,7 +53,7 @@ import { DeliveryOrdersCart } from '../../SalesOrder/sales-order-cart/sales-orde
 import { MergePreview } from '../../SalesOrder/sales-order-cart/merge-preview/merge-preview';
 
 @Component({
-  selector: 'app-delivery-orders',
+  selector: 'app-bom-form-test',
   standalone: true,
   imports: [
     FormsModule,
@@ -56,7 +66,7 @@ import { MergePreview } from '../../SalesOrder/sales-order-cart/merge-preview/me
 templateUrl: './bom-form-test.html',
 styleUrl: './bom-form-test.scss',
 })
-export class DeliveryOrders
+export class BomFormTest
   extends ServerSideFilteredPaginatedComponent<IDeliveryOrder>
   implements OnInit, OnDestroy
 {
@@ -85,8 +95,20 @@ export class DeliveryOrders
   header = signal<IDeliveryOrder | null>(null);
   headerLoading = signal(false);
   headerError = signal(false);
-  lines = signal<IDeliveryOrderLine[]>([]);
+
+  headerColumns = signal<IDynamicResponseColumn[]>([]);
+  readonly visibleHeaderColumns = computed(() => resolveDynamicColumns(this.headerColumns(), SALES_ORDER_HEADER_COLUMNS), );
+
+  lineResult = signal<IDynamicResponseSet | null>(null);
   viewLinesLoading = signal(false);
+  viewLinesError = signal(false);
+
+  visibleLineColumns = computed(() =>
+    resolveDynamicColumns(
+      this.lineResult()?.Columns ?? [],
+      SALES_ORDER_LINE_COLUMNS,
+    ),
+  );
 
   mergePolicies = signal<IMergePolicy[]>([]);
   mergePoliciesLoading = signal(false);
@@ -118,6 +140,7 @@ export class DeliveryOrders
     }
 
     if (!this.selectedUnitId) {
+      this.headerColumns.set([]);
       return of({
         Data: [],
         Total: 0,
@@ -128,16 +151,38 @@ export class DeliveryOrders
     }
 
     return this.deliveryOrderService
-      .GetDeliverOrders(
+      .GetDynamicDODataTest(
         request,
-        this.selectedUnitId,
-        this.selectedBusinessId,
+        Number(this.selectedUnitId),
+        Number(this.selectedBusinessId),
         this.selectedWorkTypeId,
       )
       .pipe(
         takeUntil(this.workTypeChange$),
-        tap((response) => console.log('Delivery Orders Response', response)),
+        tap((response) => this.headerColumns.set(response.Columns)),
+        map((response) => {
+          const orders = response.Data.map((row) => ({
+            ...row,
+            Code: String(
+              row['DOCode'] ?? row['REQCode'] ?? row['COFCode'] ?? '',
+            ),
+          })) as unknown as IDeliveryOrder[];
+
+          return {
+            ...response,
+            Data: orders,
+          };
+        }),
       );
+  }
+
+  headerCellValue(order: IDeliveryOrder, key: string) {
+    return (order as unknown as Record<string, unknown>)[key];
+  }
+
+  headerDateValue(order: IDeliveryOrder, key: string): string | null {
+    const value = this.headerCellValue(order, key);
+    return typeof value === 'string' ? value : null;
   }
 
   onUnitFilterChange(): void {
@@ -420,15 +465,12 @@ export class DeliveryOrders
 
   get totalQuantity(): number {
     const total = this.header()?.TotalQuantity;
+    if (total != null) return total;
 
-    if (total != null) {
-      return total;
-    }
-
-    return this.lines().reduce(
-      (sum, line) => sum + (line.Quantity ?? 0),
-      0,
-    );
+    return (this.lineResult()?.Rows ?? []).reduce((sum, row) => {
+      const quantity = row['Quantity'] ?? row['intQty'];
+      return sum + (typeof quantity === 'number' ? quantity : 0);
+    }, 0);
   }
 
   openView(order: IDeliveryOrder): void {
@@ -443,6 +485,8 @@ export class DeliveryOrders
     this.viewReload$.next();
     this.viewOpen.set(false);
     this.OrderForView.set(null);
+    this.lineResult.set(null);
+    this.viewLinesError.set(false);
   }
 
   GetOrderHeader(): void {
@@ -478,27 +522,26 @@ export class DeliveryOrders
 
   GetOrderDetails(): void {
     const soid = this.OrderForView()?.SOID;
+    if (soid == null) return;
 
-    if (soid == null) {
-      return;
-    }
-
-    this.lines.set([]);
+    this.lineResult.set(null);
+    this.viewLinesError.set(false);
     this.viewLinesLoading.set(true);
 
     this.deliveryOrderService
-      .GetDeliveryOrdersDetails(soid, this.selectedWorkTypeCode)
+      .GetDynamicDOLineDataTest([soid], this.selectedWorkTypeCode)
       .pipe(
         takeUntil(this.viewReload$),
         takeUntil(this.destroy$),
       )
       .subscribe({
         next: (data) => {
-          this.lines.set(data ?? []);
+          this.lineResult.set(data);
           this.viewLinesLoading.set(false);
         },
         error: () => {
-          this.lines.set([]);
+          this.lineResult.set(null);
+          this.viewLinesError.set(true);
           this.viewLinesLoading.set(false);
         },
       });
