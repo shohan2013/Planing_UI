@@ -112,19 +112,41 @@ $dropdown-height: 31px;
   .ng-select-container {
     min-height: $dropdown-height;
     height: $dropdown-height;
+    align-items: center;
     border-color: var(--bs-border-color);
   }
 
+  // Vertically centre value, placeholder and search input inside the
+  // compact 31px box (default theme assumes 36px and clips the text).
   .ng-value-container {
+    padding-top: 0;
+    padding-bottom: 0;
     padding-left: 0.5rem;
+    align-items: center;
+  }
+
+  .ng-value-container .ng-value,
+  .ng-value-container .ng-placeholder {
+    top: auto;
+    padding-bottom: 0;
+    line-height: 1.5;
+  }
+
+  .ng-value-container .ng-value {
+    color: #212529;
   }
 
   .ng-value-container .ng-input {
-    top: 6px;
+    top: 50%;
+    transform: translateY(-50%);
   }
 
   &.ng-select-disabled .ng-select-container {
     background-color: #e9ecef;
+  }
+
+  &.ng-select-disabled .ng-value {
+    color: #495057;
   }
 }
 

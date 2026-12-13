@@ -1,6 +1,5 @@
 import {
   Component,
-  ElementRef,
   EventEmitter,
   Input,
   OnChanges,
@@ -13,6 +12,8 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
+
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 import { IProcessStepInput } from 'src/app/core/model/MergedPlanning/planning-processes-model';
 import { IMachine } from 'src/app/core/model/Common/Machine/machine';
@@ -40,7 +41,7 @@ export type DeskStepPatch = Partial<Pick<IProcessStepInput, 'startDate' | 'endDa
 @Component({
   selector: 'app-desk-step-card',
   standalone: true,
-  imports: [FormsModule, NgSelectModule],
+  imports: [FormsModule, NgSelectModule, DateTimeInput],
   templateUrl: './desk-step-card.html',
   styleUrl: './desk-step-card.scss',
   providers: [MachineAvailability],
@@ -48,7 +49,7 @@ export type DeskStepPatch = Partial<Pick<IProcessStepInput, 'startDate' | 'endDa
 export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost {
   private readonly machineAvailability = inject(MachineAvailability);
 
-  @ViewChild('startDateInput') private startDateInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('startDateInput') private startDateInput?: DateTimeInput;
   @ViewChild('machineSelect') private machineSelect?: NgSelectComponent;
 
   @Input({ required: true }) step!: IProcessStepInput;
@@ -59,6 +60,8 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
 
   readonly availability = this.machineAvailability.availability;
   readonly busyJobs = this.machineAvailability.busyJobs;
+  /** Machine-busy check switched on (environment.MACHINE_BUSY_CHECK). */
+  readonly busyCheck = this.machineAvailability.enabled;
 
   constructor() {
     effect(() => this.availabilityChange.emit(this.availability()));
@@ -69,28 +72,39 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    const change = changes['step'];
-    if (!change) return;
-
-    if (change.firstChange) {
-      // A step arrives here already checked by the step form (or blank from a
-      // pre-planned route), so only later edits are checked.
-      this.machineAvailability.seed(this.currentSlot);
-    } else {
-      this.machineAvailability.check(this.currentSlot);
+    // A step arrives here already checked by the step form (or blank from a
+    // pre-planned route), so only later edits are checked (checkAvailability).
+    if (changes['step']?.firstChange) {
+      this.machineAvailability.seed(this.slotOf(this.step));
     }
   }
 
   setStartDate(value: string): void {
-    this.stepChange.emit({ startDate: value });
+    this.setDate({ startDate: value });
   }
 
   setEndDate(value: string): void {
-    this.stepChange.emit({ endDate: value });
+    this.setDate({ endDate: value });
+  }
+
+  /** Dates are checked when their field is left (checkAvailability); until then not ready. */
+  private setDate(patch: DeskStepPatch): void {
+    this.stepChange.emit(patch);
+    this.machineAvailability.markEdited(this.slotOf({ ...this.step, ...patch }));
   }
 
   setMachines(value: number[] | null): void {
-    this.stepChange.emit({ machineIds: [...(value ?? [])] });
+    const patch = { machineIds: [...(value ?? [])] };
+    this.stepChange.emit(patch);
+    this.checkAvailability(patch);
+  }
+
+  /**
+   * Checks the slot after an edit: a machine change, a date field being left, or a picked
+   * slot. `patch` holds the new values, since `step` may not have been updated yet.
+   */
+  checkAvailability(patch: DeskStepPatch): void {
+    this.machineAvailability.check(this.slotOf({ ...this.step, ...patch }));
   }
 
   get machineIds(): number[] {
@@ -103,7 +117,7 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
 
   get isDateRangeInvalid(): boolean {
     if (!this.step.startDate || !this.step.endDate) return false;
-    return this.step.endDate < this.step.startDate;
+    return this.step.endDate <= this.step.startDate; // an empty (zero-length) slot is invalid too
   }
 
   /** Machine chosen but a date missing: both dates are required for the check. */
@@ -115,11 +129,10 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
     return this.availability() === 'busy';
   }
 
-  /** Machine + a complete, valid slot, or null. */
-  private get currentSlot(): IMachineSlot | null {
-    const { startDate, endDate } = this.step;
-    if (!this.hasMachines || !startDate || !endDate || this.isDateRangeInvalid) return null;
-    return { machineIds: this.machineIds, startDate, endDate };
+  /** Machines + a complete, valid slot, or null. */
+  private slotOf({ machineIds, startDate, endDate }: IProcessStepInput): IMachineSlot | null {
+    if (!machineIds?.length || !startDate || !endDate || endDate <= startDate) return null;
+    return { machineIds, startDate, endDate };
   }
 
   openBusyDialog(): void {
@@ -128,7 +141,12 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
 
   /** "Schedule": the selected machines' schedule (one request for all of them). */
   openScheduleDialog(): void {
-    this.machineAvailability.openScheduleDialog(this.machineIds, this.currentSlot);
+    this.machineAvailability.openScheduleDialog(
+      this.machineIds,
+      this.slotOf(this.step),
+      null,
+      this.step.startDate || null,
+    );
   }
 
   get allocatedTimeBreakdown(): {
@@ -143,7 +161,7 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
     const end = new Date(this.step.endDate);
 
     let totalSeconds = Math.floor((end.getTime() - start.getTime()) / 1000);
-    if (totalSeconds < 0) return null;
+    if (totalSeconds <= 0) return null;
 
     const days = Math.floor(totalSeconds / 86400);
     totalSeconds -= days * 86400;
@@ -188,7 +206,7 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
       this.setMachines(this.machinesWithoutBusy());
       this.machineSelect?.focus();
     } else {
-      this.startDateInput?.nativeElement.focus();
+      this.startDateInput?.focus();
     }
   }
 
@@ -201,6 +219,8 @@ export class DeskStepCard implements OnInit, OnChanges, IMachineAvailabilityHost
 
   onSlotPicked(pick: IMachineSlotPick): void {
     // One patch for both dates: two separate emits would apply the second to a stale step.
-    this.stepChange.emit({ startDate: pick.startDate, endDate: pick.endDate });
+    const patch = { startDate: pick.startDate, endDate: pick.endDate };
+    this.stepChange.emit(patch);
+    this.checkAvailability(patch);
   }
 }

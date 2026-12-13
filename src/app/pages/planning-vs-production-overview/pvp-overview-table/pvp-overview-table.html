@@ -80,7 +80,7 @@
           <th #frozenHeader class="pvp-col-name" (click)="sortBy('Label')">
             <span class="pvp-th">
               <i class="fas fa-thumbtack pvp-pin"></i>
-              MDO / MREQ / Item
+              DO / REQ / Item
               <i class="fas pvp-sort" [class]="'fas pvp-sort ' + sortIcon('Label')" [class.active]="sortKey() === 'Label'"></i>
             </span>
           </th>
@@ -145,7 +145,9 @@
                 <td [attr.colspan]="visibleColumns().length"></td>
               </tr>
             } @else {
-            <tr [class]="'pvp-row pvp-row--' + row.node.Level" (click)="toggle(row)">
+            @let isNew = newKeys().has(row.key);
+            <!-- pvp-row--new: added by a live update; highlighted for a few seconds. -->
+            <tr [class]="'pvp-row pvp-row--' + row.node.Level" [class.pvp-row--new]="isNew" (click)="toggle(row)">
               <td class="pvp-col-name">
                 <div class="pvp-name" [style.padding-left.px]="row.depth * 18">
                   <!-- Items (leaves) get no caret placeholder, so their code sits further left. -->
@@ -162,14 +164,14 @@
                   @if (row.node.ItemsLoaded) {
                     <span class="pvp-count">{{ row.node.Children.length }}</span>
                   }
+                  @if (isNew) {
+                    <span class="pvp-new-badge" title="Added by a live update">New</span>
+                  }
                 </div>
               </td>
 
               @for (col of visibleColumns(); track col.Key) {
                 @switch (col.Key) {
-                  @case ('CustomerName') {
-                    <td class="pvp-customer">{{ row.node.CustomerName }}</td>
-                  }
                   @case ('OrderDate') {
                     <td class="pvp-date">{{ row.node.OrderDate ? (row.node.OrderDate | date: 'dd MMM yyyy') : '' }}</td>
                   }

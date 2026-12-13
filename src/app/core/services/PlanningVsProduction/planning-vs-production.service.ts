@@ -161,15 +161,16 @@ export class PlanningVsProductionService {
 
   /**
    * GET PlanningVsProduction/GetDeliveryOrders?unitId=&businessId=&customerId=&prefix=
-   * Prefix search only: without a unit, a business or a typed prefix no request is sent.
-   * Customer is optional (0 = all customers).
+   * Prefix search only: without a unit or a typed prefix no request is sent.
+   * Business and customer are optional (0 = all).
    */
   GetDeliveryOrders(scope: IPvpDeliveryOrderScope): Observable<IPvpOption[]> {
     const prefix = scope.Prefix?.trim();
-    if (!scope.UnitId || !scope.BusinessId || !prefix) return of([]);
+    if (!scope.UnitId || !prefix) return of([]);
     const params = new HttpParams()
       .set('unitId', scope.UnitId)
-      .set('businessId', scope.BusinessId)
+      // Business is optional: 0 = all businesses.
+      .set('businessId', scope.BusinessId ?? 0)
       .set('customerId', scope.CustomerId ?? 0)
       .set('prefix', prefix);
     return this.http

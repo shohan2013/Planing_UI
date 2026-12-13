@@ -58,10 +58,11 @@
 
 .pps-card-wrap {
   position: relative;
-  /* Wide enough for the Start/End datetime-local inputs to show their full
-     date + time value instead of clipping it. */
-  flex: 0 0 340px;
-  width: 340px;
+  /* Just wide enough for the Start/End date-time inputs to keep date + time
+     on one line: each needs ~190px (empty) / ~173px (filled); the card adds
+     ~28px (grid padding, gap, border). 416px gives each field ~194px. */
+  flex: 0 0 416px;
+  width: 416px;
   /* Room for .pps-remove-btn to float above the card without being clipped
      by .pps-cards' horizontal scrollbar/overflow. */
   margin-top: 10px;

@@ -1,8 +1,5 @@
 <div class="user-card">
-  <div class="planning-hint">
-    <i class="fa-solid fa-circle-info"></i>
-    <span> Select DO or Requisition to merge </span>
-  </div>
+  <div style="padding-block: 10px"></div>
   <div class="card-body">
     <div class="d-flex justify-content-end align-items-center gap-3 mb-3">
       <div style="width: 20%">
@@ -36,7 +33,7 @@
             [(ngModel)]="selectedUnitId"
             (ngModelChange)="onUnitFilterChange()"
           >
-            <option [ngValue]="0">--All Units--</option>
+            <!-- <option [ngValue]="0">--All Units--</option> -->
             @for (unit of units; track unit.Id) {
             <option [ngValue]="unit.Id">{{ unit.Name }}</option>
             }
@@ -129,7 +126,7 @@
           <tr>
             <!-- <td colspan="10" class="text-center py-4"> -->
             <td
-              [attr.colspan]="selectedWorkTypeCode === 'REQ' ? 7 : 9"
+              [attr.colspan]="selectedWorkTypeCode === 'REQ' ? 8 : 9"
               class="text-center py-5"
             >
               <span

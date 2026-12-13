@@ -25,37 +25,34 @@
       <div class="field-start">
         <label class="form-label">Start Date &amp; Time</label>
 
-        <input
+        <app-date-time-input
           #startDateInput
-          type="datetime-local"
-          class="form-control form-control-sm"
-          [class.is-invalid]="(submitted || hasMachines) && !startDate"
           formControlName="startDate"
-          name="startDate-{{ step.Name }}"
+          label="start date & time"
+          (committed)="checkAvailability()"
+          [invalid]="(submitted || hasMachines) && !startDate"
         />
-
         @if ((submitted || hasMachines) && !startDate) {
-        <div class="invalid-feedback">Required.</div>
+        <div class="invalid-feedback d-block">Required.</div>
         }
       </div>
 
       <div class="field-end">
         <label class="form-label">End Date &amp; Time</label>
 
-        <input
-          type="datetime-local"
-          class="form-control form-control-sm"
-          [class.is-invalid]="((submitted || hasMachines) && !endDate) || (submitted && isDateRangeInvalid)"
+        <app-date-time-input
+          #endDateInput
           formControlName="endDate"
-          name="endDate-{{ step.Name }}"
+          label="end date & time"
+          (committed)="checkAvailability()"
           [min]="startDate || null"
+          [invalid]="((submitted || hasMachines) && !endDate) || isDateRangeInvalid"
         />
-
         @if ((submitted || hasMachines) && !endDate) {
-        <div class="invalid-feedback">Required.</div>
-        } @else if (submitted && isDateRangeInvalid) {
-        <div class="invalid-feedback">
-          End date cannot be before start date.
+        <div class="invalid-feedback d-block">Required.</div>
+        } @else if (isDateRangeInvalid) {
+        <div class="invalid-feedback d-block">
+          End date &amp; time must be after start date &amp; time.
         </div>
         }
       </div>
@@ -94,13 +91,19 @@
 
         @if (submitted && !hasMachines) {
         <div class="invalid-feedback">Required.</div>
-        } @else if (needsDatesForMachine) {
+        } @else if (busyCheck && needsDatesForMachine) {
         <div class="availability-status muted">
           <i class="fa-regular fa-calendar"></i>
           Set start &amp; end date/time to check availability.
         </div>
-        } @else {
+        } @else if (busyCheck) {
           @switch (availability()) {
+            @case ('pending') {
+            <div class="availability-status muted">
+              <i class="fa-regular fa-clock"></i>
+              Availability is checked when you leave the date field.
+            </div>
+            }
             @case ('checking') {
             <div class="availability-status checking">
               <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>

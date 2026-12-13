@@ -56,7 +56,7 @@ export class RequisitionService {
 
 GetRequisition(request: ServerQueryRequest, unitId: number = 0, businessId: number = 0): Observable<ServerQueryResponse<IViewRequisitionHeader>> {
 return this.http.get<ServerQueryResponse<IViewRequisitionHeader>>(
-`${environment.API_URL}${GlobalConstant.API_END_POINTS.getRequisition}?GlobalSearch=${request.globalSearch}&UnitId=${unitId}&BusinessId=${businessId}&PageIndex=${request.page}&PageSize=${request.pageSize}`
+`${environment.API_URL}${GlobalConstant.API_END_POINTS.getRequisition}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&UnitId=${unitId}&BusinessId=${businessId}&PageIndex=${request.page}&PageSize=${request.pageSize}`
 );
 }
 

@@ -14,7 +14,10 @@ import { MergedPlanningServices } from 'src/app/core/services/MergedPlanning/mer
 import { ProductionSteps } from '../production-steps/production-steps';
 import { ItemPlanningFields } from '../item-planning-fields/item-planning-fields';
 import { DeskStepCard, DeskStepPatch } from '../desk-step-card/desk-step-card';
-import { MachineAvailabilityState } from '../process-step-from/machine-availability';
+import {
+  MachineAvailabilityState,
+  isAvailabilityUnknown,
+} from '../process-step-from/machine-availability';
 import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { IPriority } from 'src/app/core/model/Common/Priority/Priority';
 import {
@@ -60,6 +63,7 @@ export class MergedPlanningView implements OnInit, OnDestroy {
 
   @Input() headerId: number | null = null;
   @Output() closeView = new EventEmitter<void>();
+  @Output() planSaved = new EventEmitter<void>();
 
   header = signal<IMergedPlanning | null>(null);
   lines = signal<IMergedPlanningLine[]>([]);
@@ -288,7 +292,8 @@ export class MergedPlanningView implements OnInit, OnDestroy {
       );
       return;
     }
-    if (steps.some((step) => this.deskStepAvailability()[this.deskStepKey(step)] === 'checking')) {
+    const states = steps.map((step) => this.deskStepAvailability()[this.deskStepKey(step)]);
+    if (states.some((state) => state && isAvailabilityUnknown(state))) {
       this.toastr.info('Still checking machine availability. Please try again in a moment.');
       return;
     }
@@ -352,6 +357,7 @@ export class MergedPlanningView implements OnInit, OnDestroy {
           this.toastr.success(response.Message || 'Plan saved successfully');
           this.isSaving.set(false);
           this.close();
+          this.planSaved.emit();
         } else {
           this.toastr.error(response.Message || 'Failed to save plan');
           this.isSaving.set(false);
@@ -428,12 +434,12 @@ export class MergedPlanningView implements OnInit, OnDestroy {
 
   isDeskStepDateRangeInvalid(step: IProcessStepInput): boolean {
     if (!step.startDate || !step.endDate) return false;
-    return step.endDate < step.startDate;
+    return step.endDate <= step.startDate; // an empty (zero-length) slot is invalid too
   }
 
   /**
    * A step is Ready/Valid only once all 4 of its inputs are filled in on the
-   * desk card: Start Date, End Date, a valid (non-reversed) range, and a
+   * desk card: Start Date, End Date, a valid range (end after start), and a
    * chosen Machine. Pre-planned-route steps land here empty (see
    * production-steps.ts onRouteSelected) and stay "incomplete" until the user
    * fills them in.

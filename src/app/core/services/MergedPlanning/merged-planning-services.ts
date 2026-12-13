@@ -28,7 +28,7 @@ export class MergedPlanningServices {
     BusinessesId: Number,
   ): Observable<ServerQueryResponse<IMergedPlanningLanding>> {
     return this.http.get<ServerQueryResponse<IMergedPlanningLanding>>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.MergedPlanning}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.MergedPlanning}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}`,
     );
   }
 

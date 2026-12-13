@@ -42,16 +42,30 @@ function defaultPageQuery(pageSize = DEFAULT_PAGE_SIZE): ServerQueryRequest {
   return { page: 1, pageSize, globalSearch: '', sortBy: null, sortOrder: null };
 }
 
-function defaultFilter(): IPvpFilter {
-  const year = new Date().getFullYear();
+/** Local `yyyy-MM-dd` (toISOString would shift the day by the UTC offset). */
+function toIsoDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Filter defaults: the last month up to today. The unit is always one from the
+ * list (the first), never "all units".
+ */
+function defaultFilter(unitId: number | null = null): IPvpFilter {
+  const today = new Date();
+  const monthAgo = new Date(today);
+  monthAgo.setMonth(monthAgo.getMonth() - 1);
+  // 31 Mar - 1 month rolls over to 3 Mar; clamp to the last day of the previous month.
+  if (monthAgo.getDate() !== today.getDate()) monthAgo.setDate(0);
   return {
-    UnitId: null,
+    UnitId: unitId,
     BusinessId: null,
-    CustomerId: null,
-    DeliveryOrderId: null,
-    ItemId: null,
-    FromDate: `${year}-01-01`,
-    ToDate: `${year}-12-31`,
+    CustomerId: 0,
+    DeliveryOrderId: 0,
+    ItemId: 0,
+    FromDate: toIsoDate(monthAgo),
+    ToDate: toIsoDate(today),
     Status: null,
   };
 }
@@ -115,8 +129,13 @@ export class PlanningVsProductionOverview implements OnInit {
     this.commonService
       .GetUnitList()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((list) => this.units.set(list ?? []));
-    this.refresh();
+      .subscribe({
+        next: (list) => this.initUnits(list ?? []),
+        error: () => {
+          this.initUnits([]);
+          this.toastr.error('Failed to load units.');
+        },
+      });
 
     // Backend says planning / order / production data changed: quietly re-fetch what is on
     // screen. A burst of events (bulk save, production counters) becomes one refresh.
@@ -126,7 +145,30 @@ export class PlanningVsProductionOverview implements OnInit {
     this.live.start();
   }
 
+  /**
+   * Select the first unit and load its data. Without any unit nothing else is
+   * fetched (no businesses, overview or totals).
+   */
+  private initUnits(list: IUnit[]): void {
+    this.units.set(list);
+    const unitId = this.firstUnitId();
+    this.filter.set(defaultFilter(unitId));
+    if (!unitId) return;
+    this.loadBusinesses(unitId);
+    this.refresh();
+  }
+
+  private firstUnitId(): number | null {
+    return this.units()[0]?.Id ?? null;
+  }
+
+  /** The overview APIs are only called for a selected unit. */
+  private hasUnit(): boolean {
+    return !!this.filter().UnitId;
+  }
+
   load(): void {
+    if (!this.hasUnit()) return;
     // A newer request (Apply / Refresh) replaces one still in flight, including a live refresh.
     this.loadSub?.unsubscribe();
     this.liveSub?.unsubscribe();
@@ -158,6 +200,7 @@ export class PlanningVsProductionOverview implements OnInit {
    * `silent` (live update): no skeleton, no error toast, and changed cards glow.
    */
   loadTotals(silent = false): void {
+    if (!this.hasUnit()) return;
     // A live refresh doesn't interrupt a normal load that is still running.
     if (silent && this.totalsLoading()) return;
     this.totalsSub?.unsubscribe();
@@ -187,9 +230,10 @@ export class PlanningVsProductionOverview implements OnInit {
    * orders open and re-fetches their items; changed values flash and count up.
    */
   private liveRefresh(): void {
-    // A normal load is already bringing fresh data.
-    if (this.loading()) return;
-    if (!environment.production) console.info('[PvP live] re-fetching the current page and totals');
+    // A normal load is already bringing fresh data; without a unit there is nothing to refresh.
+    if (this.loading() || !this.hasUnit()) return;
+    if (!environment.production)
+      console.info('[PvP live] re-fetching the current page and totals');
 
     this.liveSub?.unsubscribe();
     this.liveSub = this.service
@@ -202,7 +246,10 @@ export class PlanningVsProductionOverview implements OnInit {
           const { page, pageSize } = this.pageQuery();
           // Orders left this page (e.g. the last ones on the last page): go to the last page.
           if (!rows.length && total > 0 && page > 1) {
-            this.pageQuery.update((q) => ({ ...q, page: Math.ceil(total / pageSize) }));
+            this.pageQuery.update((q) => ({
+              ...q,
+              page: Math.ceil(total / pageSize),
+            }));
             this.load();
             return;
           }
@@ -229,7 +276,16 @@ export class PlanningVsProductionOverview implements OnInit {
    */
   onPageQueryChange(change: Partial<ServerQueryRequest>): void {
     const pageOnly = Object.keys(change).every((k) => k === 'page');
-    this.pageQuery.update((q) => ({ ...q, ...change, ...(pageOnly ? {} : { page: change.page ?? 1 }) }));
+    this.pageQuery.update((q) => ({
+      ...q,
+      ...change,
+      ...(pageOnly ? {} : { page: change.page ?? 1 }),
+    }));
+    this.pageQuery.update((q) => ({
+      ...q,
+      ...change,
+      ...(pageOnly ? {} : { page: change.page ?? 1 }),
+    }));
     this.load();
   }
 
@@ -238,8 +294,14 @@ export class PlanningVsProductionOverview implements OnInit {
     this.service.GetOverviewExport(this.filter(), this.pageQuery());
 
   /** Item rows of one delivery order, loaded by the table when the order is expanded. */
-  readonly fetchOrderItems = (deliveryOrderId: number): Observable<IPvpItemRow[]> =>
-    this.service.GetOverviewItems(deliveryOrderId, this.filter(), this.pageQuery().globalSearch);
+  readonly fetchOrderItems = (
+    deliveryOrderId: number,
+  ): Observable<IPvpItemRow[]> =>
+    this.service.GetOverviewItems(
+      deliveryOrderId,
+      this.filter(),
+      this.pageQuery().globalSearch,
+    );
 
   /**
    * Businesses come from the API for the selected unit only; without a unit nothing
@@ -300,12 +362,17 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Delivery orders are searched only by typed prefix once both unit and business
-   * are selected; customer is optional (0 = all customers). Without a prefix
+   * Delivery orders are searched only by typed prefix once a unit is selected;
+   * business and customer are optional (0 = all). Without a prefix
    * nothing is fetched.
    */
   loadDeliveryOrders(scope: IPvpDeliveryOrderScope): void {
     this.deliveryOrdersSub?.unsubscribe();
+    if (!scope.UnitId) {
+      this.deliveryOrders.set([]);
+      this.deliveryOrdersLoading.set(false);
+      return;
+    }
 
     this.deliveryOrdersLoading.set(true);
     this.deliveryOrdersSub = this.service
@@ -347,7 +414,8 @@ export class PlanningVsProductionOverview implements OnInit {
       )
       .subscribe({
         // IItem also carries UnitId / TypeId / LevelOneId; the search box only needs Id + Name.
-        next: (list) => this.items.set((list ?? []).map(({ Id, Name }) => ({ Id, Name }))),
+        next: (list) =>
+          this.items.set((list ?? []).map(({ Id, Name }) => ({ Id, Name }))),
         error: () => {
           this.items.set([]);
           this.toastr.error('Failed to load items.');
@@ -356,18 +424,25 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   onApply(filter: IPvpFilter): void {
+    if (!filter.UnitId) return;
     this.filter.set(filter);
     this.pageQuery.update((q) => ({ ...q, page: 1 }));
     this.refresh();
   }
 
   onReset(): void {
-    this.filter.set(defaultFilter());
+    // Back to the first unit (there is no "all units"); without units nothing is fetched.
+    const unitId = this.firstUnitId();
+    this.filter.set(defaultFilter(unitId));
     this.pageQuery.set(defaultPageQuery(this.pageQuery().pageSize));
-    this.loadBusinesses(null);
-    this.loadCustomers({ UnitId: null, Prefix: '' });
-    this.loadDeliveryOrders(this.filter());
-    this.loadItems(this.filter());
+    this.loadBusinesses(unitId);
+    this.loadCustomers({ UnitId: unitId, Prefix: '' });
+    this.loadDeliveryOrders({
+      UnitId: null,
+      BusinessId: null,
+      CustomerId: null,
+    });
+    this.loadItems({ UnitId: unitId, Prefix: '' });
     this.refresh();
   }
 }

@@ -24,6 +24,7 @@ import {
   IPvpOption,
   PVP_STATUSES,
 } from 'src/app/core/model/PlanningVsProduction/planning-vs-production.model';
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 /** Wait this long after the last keystroke before asking the API. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -32,7 +33,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 @Component({
   selector: 'app-pvp-filter-bar',
   standalone: true,
-  imports: [FormsModule, NgSelectModule],
+  imports: [FormsModule, NgSelectModule, DateTimeInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pvp-filter-bar.html',
   styleUrl: './pvp-filter-bar.scss',
@@ -66,14 +67,25 @@ export class PvpFilterBar {
   readonly draft = signal<IPvpFilter>({} as IPvpFilter);
   /** Businesses are loaded from the API for the chosen unit only. */
   readonly canPickBusiness = computed(() => !!this.draft().UnitId);
-  /** Customers are only listed once a unit is chosen. */
-  readonly canPickCustomer = computed(() => !!this.draft().UnitId);
-  /** Delivery orders are only listed once both unit and business are chosen. */
-  readonly canPickDeliveryOrder = computed(
-    () => !!this.draft().UnitId && !!this.draft().BusinessId,
+  /**
+   * Customer filter is temporarily disabled (to be reworked later).
+   * Restore with: computed(() => !!this.draft().UnitId)
+   */
+  readonly customerFilterDisabled = true;
+  readonly canPickCustomer = computed(
+    () => !this.customerFilterDisabled && !!this.draft().UnitId,
   );
+  /** DO / Req are searchable once a unit is chosen; business is optional. */
+  readonly canPickDeliveryOrder = computed(() => !!this.draft().UnitId);
+  /**
+   * Item search is temporarily disabled (to be reworked later).
+   * Restore with: computed(() => !!this.draft().UnitId)
+   */
+  readonly itemFilterDisabled = true;
   /** Items are searched within the chosen unit only. */
-  readonly canPickItem = computed(() => !!this.draft().UnitId);
+  readonly canPickItem = computed(
+    () => !this.itemFilterDisabled && !!this.draft().UnitId,
+  );
 
   /** Typed text from the searchable dropdowns. */
   readonly customerTypeahead = new Subject<string>();

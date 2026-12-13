@@ -72,6 +72,35 @@ $pvp-focus: #2563eb;
   }
 }
 
+// Order Date From / To (shared app-date-time-input): match the page's ng-select
+// boxes (height, radius, border, font, blue focus ring). Scoped to this page only.
+:host ::ng-deep .pvp-date .dt-box {
+  height: $pvp-control-h;
+  min-height: $pvp-control-h;
+  padding: 0 0.5rem 0 0.75rem;
+  flex-wrap: nowrap;
+  border-radius: 9px;
+  border-color: $pvp-border;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: #0f172a;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: $pvp-focus;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+
+  &.dt-disabled {
+    border-color: $pvp-border;
+    background: #f8fafc;
+  }
+
+  .dt-segment:focus {
+    background-color: rgba(37, 99, 235, 0.12);
+    color: $pvp-focus;
+  }
+}
 
 :host ::ng-deep .pvp-select {
   &.ng-select .ng-select-container {

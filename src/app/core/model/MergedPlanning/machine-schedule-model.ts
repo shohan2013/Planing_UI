@@ -20,7 +20,7 @@ export interface IMachineJobsRequest {
 /**
  * A job already allocated to a machine. One row of both responses:
  * - GetMachineJobs: jobs overlapping a slot (empty list = the machine is free there);
- * - GetMachineSchedule: every job from now to the last planned job.
+ * - GetMachineSchedule: every job running at/after FromDate.
  */
 export interface IMachineJob {
   JobId: number;
@@ -50,11 +50,14 @@ export type MachineBusyAction =
 
 /* ------------------------------ schedule view ------------------------------ */
 
+/**
+ * No ExcludeJobId: when editing a saved plan the schedule must include the step's own
+ * saved job, which the dialog shows as "this step (saved)" rather than as a clash.
+ */
 export interface IMachineScheduleRequest {
   BusinessFlowConfigureId: number;
   MachineIds: number[];
   FromDate: string;
-  ExcludeJobId?: number | null;
 }
 
 /** What the schedule dialog needs from the step card that opens it. */
@@ -63,7 +66,7 @@ export interface IMachineScheduleContext {
   machines: IMachineRef[];
   focusMachineId?: number | null;
   stepName: string | null;
-  /** The card's current slot, if complete; checked against the schedule. */
+  /** The card's start (sets the first day shown) and end; a valid pair is checked as a slot. */
   slotStart: string | null;
   slotEnd: string | null;
   /** The plan's own job when editing a saved plan; left out of the schedule. */

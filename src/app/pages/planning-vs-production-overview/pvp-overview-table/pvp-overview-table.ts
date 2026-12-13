@@ -72,8 +72,10 @@ const LIVE_TITLES: Record<PvpLiveStatus, string> = {
 /** Wait this long after the last keystroke before searching on the server. */
 const SEARCH_DEBOUNCE_MS = 300;
 
+/** How long a row added by a live update keeps its "new" highlight (matches the CSS animation). */
+const NEW_ROW_MS = 6000;
+
 const DEFAULT_COLUMNS: IPvpColumn[] = [
-  { Key: 'CustomerName', Title: 'Customer', Visible: true, Sortable: 'CustomerName' },
   { Key: 'OrderDate', Title: 'Order Date', Visible: true, Sortable: 'OrderDate' },
   { Key: 'PlanningProgress', Title: 'Planning Progress', Visible: true },
   { Key: 'ProductionProgress', Title: 'Production Progress', Visible: true },
@@ -128,6 +130,13 @@ export class PvpOverviewTable {
 
   /** True after a live update until the next real reload: changed cells flash and count up. */
   readonly liveFlash = signal(false);
+
+  /**
+   * Row keys (`o-{orderId}` / `i-{orderId}-{itemId}`) that a live update just added.
+   * They get the "new row" highlight and a NEW badge for NEW_ROW_MS, then return to normal.
+   */
+  readonly newKeys = signal<ReadonlySet<string>>(new Set());
+  private readonly newKeyTimers = new Set<ReturnType<typeof setTimeout>>();
 
   readonly liveLabel = computed(() => LIVE_LABELS[this.liveStatus()]);
   readonly liveTitle = computed(() => LIVE_TITLES[this.liveStatus()]);
@@ -237,12 +246,33 @@ export class PvpOverviewTable {
       this.resetKey();
       untracked(() => {
         this.liveFlash.set(false);
+        this.clearNewKeys();
         this.clearItems();
         this.expanded.set(new Set());
       });
     });
 
-    this.destroyRef.onDestroy(() => this.clearItems());
+    this.destroyRef.onDestroy(() => {
+      this.clearItems();
+      this.clearNewKeys();
+    });
+  }
+
+  /** Highlights rows a live update added; each batch fades back to normal after NEW_ROW_MS. */
+  private markNew(keys: string[]): void {
+    if (!keys.length) return;
+    this.newKeys.update((s) => new Set([...s, ...keys]));
+    const timer = setTimeout(() => {
+      this.newKeyTimers.delete(timer);
+      this.newKeys.update((s) => new Set([...s].filter((k) => !keys.includes(k))));
+    }, NEW_ROW_MS);
+    this.newKeyTimers.add(timer);
+  }
+
+  private clearNewKeys(): void {
+    this.newKeyTimers.forEach((t) => clearTimeout(t));
+    this.newKeyTimers.clear();
+    this.newKeys.set(new Set());
   }
 
   /** Opens these orders and loads the items of any not loaded yet. */
@@ -291,6 +321,10 @@ export class PvpOverviewTable {
    */
   applyLiveUpdate(rows: IPvpOrderRow[]): void {
     this.liveFlash.set(true);
+    // Called before the parent sets the new rows, so rows() is still the previous page.
+    const before = new Set(this.rows().map((r) => r.DeliveryOrderId));
+    this.markNew(rows.filter((r) => !before.has(r.DeliveryOrderId)).map((r) => `o-${r.DeliveryOrderId}`));
+
     const open = this.expanded();
     const keep = new Set(rows.map((r) => r.DeliveryOrderId).filter((id) => open.has(`o-${id}`)));
 
@@ -321,7 +355,12 @@ export class PvpOverviewTable {
         }),
       )
       .subscribe({
-        next: (items) => this.itemsByOrder.update((m) => new Map(m).set(orderId, items)),
+        next: (items) => {
+          // Items that weren't under this order before the live update are new.
+          const before = new Set((this.itemsByOrder().get(orderId) ?? []).map((i) => i.ItemId));
+          this.markNew(items.filter((i) => !before.has(i.ItemId)).map((i) => `i-${orderId}-${i.ItemId}`));
+          this.itemsByOrder.update((m) => new Map(m).set(orderId, items));
+        },
         // Keep showing the previous items; the next live update tries again.
         error: () => undefined,
       });
@@ -452,7 +491,6 @@ export class PvpOverviewTable {
   private downloadCsv(rows: IPvpItemRow[]): void {
     const header = ['Delivery Order', 'Item Code', 'Item Name'];
     const pick: [string, string, (r: IPvpItemRow) => string | number][] = [
-      ['CustomerName', 'Customer', (r) => r.CustomerName],
       ['OrderDate', 'Order Date', (r) => r.OrderDate],
       ['PlanningProgress', 'Planning %', (r) => (r.OrderQty ? ((r.PlannedQty / r.OrderQty) * 100).toFixed(1) : 0)],
       ['ProductionProgress', 'Production %', (r) => (r.OrderQty ? ((r.ProducedQty / r.OrderQty) * 100).toFixed(1) : 0)],

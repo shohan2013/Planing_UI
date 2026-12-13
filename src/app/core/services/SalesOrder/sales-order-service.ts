@@ -29,7 +29,7 @@ export class DeliveryOrderService {
     workTypeId: number,
   ): Observable<ServerQueryResponse<IDeliveryOrder>> {
     return this.http.get<ServerQueryResponse<IDeliveryOrder>>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrders}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}&WorkTypeId=${workTypeId}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrders}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&PageIndex=${request.page}&PageSize=${request.pageSize}&UnitId=${unitId}&BusinessId=${BusinessesId}&WorkTypeId=${workTypeId}`,
     );
   }
 

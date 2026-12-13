@@ -11,15 +11,14 @@
       machines().length }} machines }
       <span class="msd-title-sep">·</span> Schedule
     </h5>
+    <!-- The window, in full days: start's day (or today) -> last day with a job / slot -->
     <p class="msd-subtitle">
-      @if (s.from !== s.now) {
-      From <strong>{{ s.from | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      } @else {
-      Now <strong>{{ s.now | date: 'dd MMM yyyy, hh:mm a' }}</strong>
-      }
-      @if (s.jobs.length) {
+      <strong>{{ s.from | date: 'EEE dd MMM yyyy' }}</strong>
+      @if (s.lastDay !== s.from) {
       <i class="fa-solid fa-arrow-right-long"></i>
-      last planned job ends
+      <strong>{{ s.lastDay | date: 'EEE dd MMM yyyy' }}</strong>
+      } @if (s.lastEnd !== null) {
+      <span class="msd-title-sep">·</span> last planned job ends
       <strong>{{ s.lastEnd | date: 'dd MMM yyyy, hh:mm a' }}</strong>
       } @else if (!loading() && !error()) {
       <span class="msd-muted">· nothing planned yet</span>
@@ -68,7 +67,7 @@
   >
     <i class="fa-solid fa-layer-group"></i>
     All selected
-    <span class="msd-machine-count">{{ allJobs().length }}</span>
+    <span class="msd-machine-count">{{ allJobViews().length }}</span>
   </button>
   @for (p of pills(); track p.machine.Id) {
   <button
@@ -97,7 +96,7 @@
 <div class="msd-stats">
   <div class="msd-stat">
     <span class="msd-stat-label">Scheduled jobs</span>
-    <span class="msd-stat-value">{{ s.jobs.length }}</span>
+    <span class="msd-stat-value">{{ s.visibleJobCount }}</span>
   </div>
   <div class="msd-stat">
     <span class="msd-stat-label">Booked time</span>
@@ -189,43 +188,47 @@
   </div>
 
   <div class="msd-timeline">
-    <div class="msd-axis">
-      <div></div>
-      <div class="msd-axis-ticks">
-        @for (t of hourTicks; track t) {
-        <span>{{ t }}</span>
-        }
-      </div>
-    </div>
-
-    @for (row of timeline().rows; track row.dayStart) {
-    <div class="msd-row">
-      <div class="msd-day">
-        <span class="msd-day-name"
-          >{{ row.dayStart | date: 'EEE dd MMM' }}</span
-        >
-        <span class="msd-day-caption" [class.today]="row.isToday"
-          >{{ row.caption }}</span
-        >
-      </div>
-      <div class="msd-track">
-        @for (seg of row.segments; track $index) {
-        <div
-          [class]="'msd-seg msd-seg-' + seg.kind"
-          [style.left.%]="seg.left"
-          [style.width.%]="seg.width"
-          [attr.title]="seg.title ?? null"
-        >
-          @if (seg.label) {
-          <span class="msd-seg-label">{{ seg.label }}</span>
+    <!-- All days shown (the dialog body scrolls); the hour axis sticks on top -->
+    <div class="msd-timeline-rows">
+      <div class="msd-axis">
+        <div></div>
+        <div class="msd-axis-ticks">
+          @for (t of hourTicks; track t) {
+          <span>{{ t }}</span>
           }
         </div>
-        } @if (row.nowPct !== null) {
-        <div class="msd-now" [style.left.%]="row.nowPct" title="Now"></div>
-        }
       </div>
+
+      @for (row of timeline().rows; track row.dayStart) {
+      <div class="msd-row">
+        <div class="msd-day">
+          <span class="msd-day-name"
+            >{{ row.dayStart | date: 'EEE dd MMM' }}</span
+          >
+          <span class="msd-day-caption" [class.today]="row.isToday"
+            >{{ row.caption }}</span
+          >
+        </div>
+        <div class="msd-track">
+          @for (seg of row.segments; track $index) {
+          <div
+            [class]="'msd-seg msd-seg-' + seg.kind"
+            [style.left.%]="seg.left"
+            [style.width.%]="seg.width"
+            [attr.title]="seg.title ?? null"
+          >
+            @if (seg.label) {
+            <span class="msd-seg-label">{{ seg.label }}</span>
+            }
+          </div>
+          } @if (row.nowPct !== null) {
+          <div class="msd-now" [style.left.%]="row.nowPct" title="Now"></div>
+          }
+        </div>
+      </div>
+      }
     </div>
-    } @if (timeline().truncated) {
+    @if (timeline().truncated) {
     <p class="msd-muted msd-truncated">
       Timeline shows the first 45 days; the tables list everything.
     </p>
@@ -325,8 +328,8 @@
   <div class="msd-empty">
     <i class="fa-regular fa-calendar-check"></i>
     No jobs planned on {{ isMulti() && isAllView() ? 'the selected machines' :
-    'this machine' }} from {{ s.from !== s.now ? (s.from | date: 'dd MMM, hh:mm a') : 'now' }} on — {{ isMulti() && isAllView() ? 'they are' :
-    "it's" }} free.
+    'this machine' }} from {{ s.from | date: 'dd MMM yyyy' }} on — {{ isMulti()
+    && isAllView() ? 'they are' : "it's" }} free.
   </div>
   } } @else {
   <div class="msd-table-wrap">

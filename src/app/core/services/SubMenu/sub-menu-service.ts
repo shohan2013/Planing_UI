@@ -15,7 +15,7 @@ export class SubMenuService {
   constructor(private http: HttpClient) {}
 
   GetSubMenu(request : ServerQueryRequest) : Observable<ServerQueryResponse<ISubMenuView>> {
-      return this.http.get<ServerQueryResponse<ISubMenuView>>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.SubMenu}?GlobalSearch=${request.globalSearch}&PageIndex=${request.page}&PageSize=${request.pageSize}`);
+      return this.http.get<ServerQueryResponse<ISubMenuView>>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.SubMenu}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&PageIndex=${request.page}&PageSize=${request.pageSize}`);
     }
 
     getSubMenuById(id: number): Observable<ISubMenuView> {
