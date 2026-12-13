@@ -6,11 +6,11 @@
   <div class="card-body">
     <div class="d-flex gap-3">
       <div class="flex-fill">
-        <button type="button" class="btn-shadow d-inline-flex align-items-center btn btn-success"
+        <!-- <button type="button" class="btn-shadow d-inline-flex align-items-center btn btn-success"
           style="margin-left: 5px;">
           <i class="fa-solid fa-fw fa-plus" aria-hidden="true" title="plus"></i>
           Create New
-        </button>
+        </button> -->
       </div>
 
       <div class="flex-fill">
@@ -34,7 +34,6 @@
             [searchable]="true"
             [clearable]="true"
             dropdownPosition="bottom"
-            style="margin-right: 5px"
             [typeahead]="search$"
             (close)="onClose()"
             (ngModelChange)="onSelect($event)"
