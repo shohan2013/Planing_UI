@@ -129,15 +129,6 @@ export class CommonService {
     );
   }
 
-  GetRequisitionItemNames(
-    model: IRequisitionItemName[],
-  ): Observable<IRequisitionItemName[]> {
-    return this.http.post<IRequisitionItemName[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}`,
-      model,
-    );
-  }
-
   GetLatestStockQty(
     toDate: string,
     unitId: number,
