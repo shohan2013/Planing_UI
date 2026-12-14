@@ -40,10 +40,9 @@ function pagingValues(query: ServerQueryRequest): ParamValues {
   };
 }
 
-/** Search / sort as the same PascalCase keys as GetMergedPlanning. */
-function searchSortValues(query: ServerQueryRequest): ParamValues {
+/** Sort as the same PascalCase keys as GetMergedPlanning. */
+function sortValues(query: ServerQueryRequest): ParamValues {
   return {
-    GlobalSearch: query.globalSearch?.trim(),
     // 'Label' is the tree's name column; at the top level that's the delivery order no.
     SortBy: query.sortBy === 'Label' ? 'DeliveryOrderNo' : query.sortBy,
     SortOrder: query.sortBy ? query.sortOrder : null,
@@ -69,7 +68,7 @@ export class PlanningVsProductionService {
 
   /**
    * GET PlanningVsProduction/GetOverview?UnitId=&BusinessId=&CustomerId=&DeliveryOrderId=&ItemId=
-   *   &FromDate=&ToDate=&Status=&PageIndex=&PageSize=&GlobalSearch=&SortBy=&SortOrder=
+   *   &FromDate=&ToDate=&Status=&PageIndex=&PageSize=&SortBy=&SortOrder=
    * Paged by delivery order: `query.page` / `query.pageSize` count delivery orders (see IPvpOverviewResponse).
    * `query` is the shared ServerQueryRequest, sent as the same PascalCase keys as GetMergedPlanning.
    */
@@ -79,21 +78,20 @@ export class PlanningVsProductionService {
   ): Observable<IPvpOverviewResponse> {
     return this.http.get<IPvpOverviewResponse>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.PlanningVsProductionOverview}`,
-      { params: toParams({ ...filterValues(filter), ...pagingValues(query), ...searchSortValues(query) }) },
+      { params: toParams({ ...filterValues(filter), ...pagingValues(query), ...sortValues(query) }) },
     );
   }
 
   /**
    * GET PlanningVsProduction/GetOverviewItems?DeliveryOrderId=&UnitId=&BusinessId=&CustomerId=
-   *   &ItemId=&FromDate=&ToDate=&Status=&GlobalSearch=
+   *   &ItemId=&FromDate=&ToDate=&Status=
    * Every item row of one delivery order (not paged: no PageIndex / PageSize), loaded when its
-   * row is expanded. Gets the same filter and search as GetOverview so the items shown match
+   * row is expanded. Gets the same filter as GetOverview so the items shown match
    * what the order row was counted from.
    */
   GetOverviewItems(
     deliveryOrderId: number,
     filter: IPvpFilter,
-    globalSearch?: string,
   ): Observable<IPvpItemRow[]> {
     return this.http
       .get<IPvpItemRow[]>(
@@ -102,7 +100,6 @@ export class PlanningVsProductionService {
           params: toParams({
             ...filterValues(filter),
             DeliveryOrderId: deliveryOrderId,
-            GlobalSearch: globalSearch?.trim(),
           }),
         },
       )
@@ -110,8 +107,8 @@ export class PlanningVsProductionService {
   }
 
   /**
-   * GET PlanningVsProduction/GetOverviewExport?<filter>&GlobalSearch=&SortBy=&SortOrder=
-   * Every item row of every delivery order matching the filter + search, for the Excel export
+   * GET PlanningVsProduction/GetOverviewExport?<filter>&SortBy=&SortOrder=
+   * Every item row of every delivery order matching the filter, for the Excel export
    * (not paged: no PageIndex / PageSize).
    */
   GetOverviewExport(
@@ -121,7 +118,7 @@ export class PlanningVsProductionService {
     return this.http
       .get<IPvpItemRow[]>(
         `${environment.API_URL}${GlobalConstant.API_END_POINTS.PlanningVsProductionOverviewExport}`,
-        { params: toParams({ ...filterValues(filter), ...searchSortValues(query) }) },
+        { params: toParams({ ...filterValues(filter), ...sortValues(query) }) },
       )
       .pipe(map((rows) => rows ?? []));
   }
@@ -129,7 +126,7 @@ export class PlanningVsProductionService {
   /**
    * GET PlanningVsProduction/GetOverviewTotals?UnitId=&BusinessId=&CustomerId=&DeliveryOrderId=
    *   &ItemId=&FromDate=&ToDate=&Status=
-   * KPI totals across everything the filter matches. No paging / search / sort, so moving
+   * KPI totals across everything the filter matches. No paging / sort, so moving
    * through the table never changes (or re-requests) the KPI cards.
    */
   GetOverviewTotals(filter: IPvpFilter): Observable<IPvpTotals> {

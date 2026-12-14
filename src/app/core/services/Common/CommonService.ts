@@ -34,7 +34,6 @@ import { IWareHouse } from '../../model/Common/WareHouse/WareHouse';
 import { IPlannerUoM } from '../../model/Common/UOM/PlannerUoM';
 import { IReportUrl } from '../../model/Report/ReportUrl';
 
-
 @Injectable({
   providedIn: 'root',
 })
@@ -42,10 +41,13 @@ export class CommonService {
   private readonly enroll = Number(localStorage.getItem('Enroll'));
   constructor(private http: HttpClient) {}
 
-
-
-  GetAuthorizedReportUrl(subMenuId: number, enroll: number): Observable<IReportUrl> {
-    return this.http.get<IReportUrl>( `${environment.API_URL}Common/ReportURL`, { params: { subMenuId, enroll } }, );
+  GetAuthorizedReportUrl(
+    subMenuId: number,
+    enroll: number,
+  ): Observable<IReportUrl> {
+    return this.http.get<IReportUrl>(`${environment.API_URL}Common/ReportURL`, {
+      params: { subMenuId, enroll },
+    });
   }
 
   GetEmpData(enroll: string): Observable<IEmpViewInfo[]> {
@@ -94,7 +96,7 @@ export class CommonService {
     const enroll = Number(localStorage.getItem('Enroll'));
     return this.http.get<IUnit[]>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.units}`,
-      { params: { enroll } }
+      { params: { enroll } },
     );
   }
 
@@ -126,11 +128,12 @@ export class CommonService {
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}?unitId=${unitId}&searchText=${encodeURIComponent(searchText)}`,
     );
   }
+
   GetRequisitionItemNames(
     model: IRequisitionItemName[],
   ): Observable<IRequisitionItemName[]> {
     return this.http.post<IRequisitionItemName[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.RequisitionItemNames}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}`,
       model,
     );
   }

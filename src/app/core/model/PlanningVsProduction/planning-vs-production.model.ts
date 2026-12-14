@@ -101,8 +101,8 @@ export interface IPvpItemScope {
 /**
  * GetOverview response, the project's paged shape (ServerQueryResponse):
  * - Data: the delivery orders on this page, aggregated (no items);
- * - Total: number of delivery orders matching the filter + search (the paging unit).
- * KPI totals come from GetOverviewTotals instead, so paging / search / sort don't touch them.
+ * - Total: number of delivery orders matching the filter (the paging unit).
+ * KPI totals come from GetOverviewTotals instead, so paging / sort don't touch them.
  */
 export type IPvpOverviewResponse = ServerQueryResponse<IPvpOrderRow>;
 

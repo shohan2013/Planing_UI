@@ -119,53 +119,6 @@ $pvp-line: #eef2f7;
   }
 }
 
-.pvp-search {
-  position: relative;
-  width: 230px;
-
-  > i {
-    position: absolute;
-    left: 0.75rem;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 0.8rem;
-    color: #94a3b8;
-  }
-
-  .form-control {
-    height: 36px;
-    padding-left: 2.1rem;
-    padding-right: 2rem;
-    border-radius: 9px;
-    border-color: #dfe5ee;
-    font-size: 0.84rem;
-
-    &:focus {
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-    }
-  }
-
-  &__clear {
-    position: absolute;
-    right: 0.4rem;
-    top: 50%;
-    transform: translateY(-50%);
-    border: 0;
-    background: transparent;
-    color: #94a3b8;
-    padding: 0.2rem 0.4rem;
-
-    &:hover {
-      color: #475569;
-    }
-  }
-
-  @media (max-width: 575.98px) {
-    width: 100%;
-  }
-}
-
 .pvp-tool-btn {
   height: 36px;
   display: inline-flex;

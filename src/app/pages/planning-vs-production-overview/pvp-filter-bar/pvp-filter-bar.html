@@ -1,5 +1,5 @@
 <form class="pvp-filters" (ngSubmit)="onApply()">
-  <div class="pvp-field pvp-field--xs">
+  <div class="pvp-field pvp-field--unit">
     <label class="pvp-label" for="pvpUnit">Unit</label>
     <ng-select
       labelForId="pvpUnit"
@@ -16,7 +16,7 @@
     ></ng-select>
   </div>
 
-  <div class="pvp-field pvp-field--xs">
+  <div class="pvp-field pvp-field--business">
     <label class="pvp-label" for="pvpBusiness">Business</label>
     <ng-select
       labelForId="pvpBusiness"
@@ -103,13 +103,14 @@
   </div>
 
   <!-- Item: searched by typed prefix within the selected unit (Common/ItemList). -->
-  <!-- <div class="pvp-field pvp-field--lg">
+  <div class="pvp-field pvp-field--item">
     <label class="pvp-label" for="pvpItem">Item</label>
     <ng-select
       #itemSelect
       labelForId="pvpItem"
       name="item"
-      class="pvp-select pvp-select--search"
+      class="pvp-select pvp-select--search pvp-select--item"
+      [title]="selectedItem()?.Name ?? ''"
       [items]="items()"
       bindLabel="Name"
       [placeholder]="canPickItem() ? 'Type to search item code or name' : 'Select unit first'"
@@ -132,9 +133,9 @@
         <span class="pvp-option" [title]="name">@if (matched) {<mark class="pvp-option__match">{{ name.slice(0, matched) }}</mark>}{{ name.slice(matched) }}</span>
       </ng-template>
     </ng-select>
-  </div> -->
+  </div>
 
-  <div class="pvp-field pvp-field--sm">
+  <div class="pvp-field pvp-field--date">
     <span class="pvp-label">Order Date From</span>
     <app-date-time-input
       class="pvp-date"
@@ -146,7 +147,7 @@
     />
   </div>
 
-  <div class="pvp-field pvp-field--sm">
+  <div class="pvp-field pvp-field--date">
     <span class="pvp-label">Order Date To</span>
     <app-date-time-input
       class="pvp-date"
@@ -159,7 +160,7 @@
     />
   </div>
 
-  <div class="pvp-field pvp-field--sm">
+  <div class="pvp-field pvp-field--status">
     <label class="pvp-label" for="pvpStatus">Status</label>
     <ng-select
       labelForId="pvpStatus"
@@ -179,22 +180,27 @@
     <button
       type="submit"
       class="btn btn-success btn-shadow pvp-btn"
+      title="Apply"
+      aria-label="Apply"
       [disabled]="loading() || !draft().UnitId"
     >
       @if (loading()) {
       <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
       } @else {
       <i class="fas fa-search"></i>
-      } Apply
+      }
+      <span class="pvp-btn__text">Apply</span>
     </button>
     <button
       type="button"
       class="btn btn-secondary pvp-btn"
+      title="Reset"
+      aria-label="Reset"
       (click)="reset.emit()"
       [disabled]="loading() || !units().length"
     >
       <i class="fas fa-redo-alt"></i>
-      Reset
+      <span class="pvp-btn__text">Reset</span>
     </button>
   </div>
 </form>

@@ -77,15 +77,8 @@ export class PvpFilterBar {
   );
   /** DO / Req are searchable once a unit is chosen; business is optional. */
   readonly canPickDeliveryOrder = computed(() => !!this.draft().UnitId);
-  /**
-   * Item search is temporarily disabled (to be reworked later).
-   * Restore with: computed(() => !!this.draft().UnitId)
-   */
-  readonly itemFilterDisabled = true;
   /** Items are searched within the chosen unit only. */
-  readonly canPickItem = computed(
-    () => !this.itemFilterDisabled && !!this.draft().UnitId,
-  );
+  readonly canPickItem = computed(() => !!this.draft().UnitId);
 
   /** Typed text from the searchable dropdowns. */
   readonly customerTypeahead = new Subject<string>();

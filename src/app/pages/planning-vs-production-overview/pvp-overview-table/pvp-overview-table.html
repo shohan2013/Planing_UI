@@ -12,23 +12,6 @@
     </div>
 
     <div class="pvp-toolbar__actions">
-      <div class="pvp-search">
-        <i class="fas fa-search"></i>
-        <input
-          type="text"
-          class="form-control"
-          placeholder="Search in results..."
-          aria-label="Search in results"
-          [ngModel]="searchText()"
-          (ngModelChange)="onSearch($event)"
-        />
-        @if (searchText()) {
-          <button type="button" class="pvp-search__clear" (click)="onSearch('')" aria-label="Clear search">
-            <i class="fas fa-times"></i>
-          </button>
-        }
-      </div>
-
       <button type="button" class="btn pvp-tool-btn" (click)="toggleAll()" [disabled]="!tree().length">
         <i class="fas" [class.fa-compress-alt]="allExpanded()" [class.fa-expand-alt]="!allExpanded()"></i>
         {{ allExpanded() ? 'Collapse All' : 'Expand All' }}
@@ -233,7 +216,7 @@
                 <div class="pvp-empty">
                   <i class="fas fa-folder-open"></i>
                   <div class="pvp-empty__title">No orders found</div>
-                  <div class="pvp-empty__text">Try changing the filters or the search text.</div>
+                  <div class="pvp-empty__text">Try changing the filters.</div>
                 </div>
               </td>
             </tr>
@@ -252,7 +235,7 @@
     </div>
   </div>
 
-  <!-- Paged by delivery order on the server: totalItems = orders matching filter + search. -->
+  <!-- Paged by delivery order on the server: totalItems = orders matching the filter. -->
   @if (!loading() && totalOrders()) {
     <app-pagination
       [totalItems]="totalOrders()"

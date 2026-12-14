@@ -17,8 +17,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
   IPvpColumn,
@@ -69,9 +68,6 @@ const LIVE_TITLES: Record<PvpLiveStatus, string> = {
   offline: 'Live updates unavailable, retrying. Use Apply to reload the data.',
 };
 
-/** Wait this long after the last keystroke before searching on the server. */
-const SEARCH_DEBOUNCE_MS = 300;
-
 /** How long a row added by a live update keeps its "new" highlight (matches the CSS animation). */
 const NEW_ROW_MS = 6000;
 
@@ -97,7 +93,6 @@ const DEFAULT_COLUMNS: IPvpColumn[] = [
     CdkScrollable,
     DatePipe,
     DecimalPipe,
-    FormsModule,
     PaginationComponent,
     PvpCount,
     PvpFlash,
@@ -109,18 +104,18 @@ const DEFAULT_COLUMNS: IPvpColumn[] = [
 })
 export class PvpOverviewTable {
 
-  /** Aggregated delivery orders on the current page (already searched / sorted / paged by the API). */
+  /** Aggregated delivery orders on the current page (already sorted / paged by the API). */
   readonly rows = input<IPvpOrderRow[]>([]);
   readonly loading = input(false);
-  /** Delivery orders matching the filter + search: the paging total. */
+  /** Delivery orders matching the filter: the paging total. */
   readonly totalOrders = input(0);
   readonly pageQuery = input.required<ServerQueryRequest>();
-  /** Loads every item row for the current filter / search / sort (all orders), for the export. */
+  /** Loads every item row for the current filter / sort (all orders), for the export. */
   readonly fetchAllRows = input<(() => Observable<IPvpItemRow[]>) | null>(null);
   /** Loads the item rows of one delivery order, called the first time it is expanded. */
   readonly fetchOrderItems = input<((deliveryOrderId: number) => Observable<IPvpItemRow[]>) | null>(null);
   /**
-   * Bumped by the parent on every real reload (Apply / Reset / Refresh / page / search / sort):
+   * Bumped by the parent on every real reload (Apply / Reset / Refresh / page / sort):
    * clears loaded items and collapses all orders. Live updates change `rows` without bumping it,
    * so expanded orders stay open.
    */
@@ -141,12 +136,9 @@ export class PvpOverviewTable {
   readonly liveLabel = computed(() => LIVE_LABELS[this.liveStatus()]);
   readonly liveTitle = computed(() => LIVE_TITLES[this.liveStatus()]);
 
-  /** Page, page size, search or sort changed: the parent re-queries the API. */
+  /** Page, page size or sort changed: the parent re-queries the API. */
   readonly pageQueryChange = output<Partial<ServerQueryRequest>>();
 
-  /** Text typed in "Search in results"; sent to the API after a pause. */
-  readonly searchText = signal('');
-  private readonly searchInput = new Subject<string>();
   readonly exporting = signal(false);
   readonly expanded = signal<Set<string>>(new Set());
   readonly columns = signal<IPvpColumn[]>(DEFAULT_COLUMNS.map((c) => ({ ...c })));
@@ -160,7 +152,7 @@ export class PvpOverviewTable {
   readonly itemsFailed = signal<ReadonlySet<number>>(new Set());
   private readonly itemSubs = new Map<number, Subscription>();
 
-  /** Rows arrive in the API order (search / sort / paging done there); the tree keeps that order. */
+  /** Rows arrive in the API order (sort / paging done there); the tree keeps that order. */
   readonly tree = computed(() => buildPvpTree(this.rows(), this.itemsByOrder()));
 
   /** Delivery orders on the current page (item counts are only known once expanded). */
@@ -224,20 +216,6 @@ export class PvpOverviewTable {
       this.updateScrollState();
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
-
-    // Keep the search box in sync when the parent resets the query (Reset button).
-    effect(() => {
-      const term = this.pageQuery().globalSearch ?? '';
-      untracked(() => {
-        if (term !== this.searchText().trim()) this.searchText.set(term);
-      });
-    });
-
-    this.searchInput
-      .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
-      .subscribe((term) => {
-        if (term !== (this.pageQuery().globalSearch ?? '')) this.pageQueryChange.emit({ globalSearch: term });
-      });
 
     // Real reload from the parent: drop the old items and start with every order collapsed;
     // items are fetched only when the user expands an order (or uses Expand All). Values that
@@ -304,7 +282,7 @@ export class PvpOverviewTable {
     this.itemSubs.set(orderId, sub);
   }
 
-  /** Cancels item requests in flight and forgets loaded items (new page / filter / search). */
+  /** Cancels item requests in flight and forgets loaded items (new page / filter). */
   private clearItems(): void {
     this.itemSubs.forEach((sub) => sub.unsubscribe());
     this.itemSubs.clear();
@@ -393,12 +371,6 @@ export class PvpOverviewTable {
     if (bar && el && Math.abs(el.scrollLeft - bar.scrollLeft) > 1) el.scrollLeft = bar.scrollLeft;
   }
 
-  /** Typing searches on the server after a pause. */
-  onSearch(value: string): void {
-    this.searchText.set(value);
-    this.searchInput.next(value.trim());
-  }
-
   toggle(row: IFlatRow): void {
     if (!row.expandable || !row.node.OrderId) return;
     if (row.expanded) {
@@ -469,7 +441,7 @@ export class PvpOverviewTable {
   }
 
   /**
-   * Exports every row for the current filter / search / sort (all pages, fetched from the
+   * Exports every row for the current filter / sort (all pages, fetched from the
    * API) with the visible columns, as an Excel-friendly CSV.
    */
   exportExcel(): void {

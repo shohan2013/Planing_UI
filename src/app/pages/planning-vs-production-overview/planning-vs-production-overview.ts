@@ -39,7 +39,7 @@ const LIVE_DEBOUNCE_MS = 1000;
 
 /** Paging is by delivery order: page / pageSize count delivery orders. */
 function defaultPageQuery(pageSize = DEFAULT_PAGE_SIZE): ServerQueryRequest {
-  return { page: 1, pageSize, globalSearch: '', sortBy: null, sortOrder: null };
+  return { page: 1, pageSize, sortBy: null, sortOrder: null };
 }
 
 /** Local `yyyy-MM-dd` (toISOString would shift the day by the UTC offset). */
@@ -101,11 +101,11 @@ export class PlanningVsProductionOverview implements OnInit {
   readonly rows = signal<IPvpOrderRow[]>([]);
   readonly loading = signal(false);
 
-  /** Server-side paging / search / sort, sent with every GetOverview call. */
+  /** Server-side paging / sort, sent with every GetOverview call. */
   readonly pageQuery = signal<ServerQueryRequest>(defaultPageQuery());
-  /** Delivery orders matching the filter + search (the paging unit). */
+  /** Delivery orders matching the filter (the paging unit). */
   readonly totalOrders = signal(0);
-  /** KPI totals for the whole filter (GetOverviewTotals); paging / search / sort don't touch them. */
+  /** KPI totals for the whole filter (GetOverviewTotals); paging / sort don't touch them. */
   readonly totals = signal<IPvpTotals>(EMPTY_PVP_TOTALS);
   readonly totalsLoading = signal(false);
 
@@ -196,7 +196,7 @@ export class PlanningVsProductionOverview implements OnInit {
 
   /**
    * KPI totals for the current filter. Called only when the filter changes (load, Apply,
-   * Reset, Refresh) or on a live update, never for page / page size / search / sort.
+   * Reset, Refresh) or on a live update, never for page / page size / sort.
    * `silent` (live update): no skeleton, no error toast, and changed cards glow.
    */
   loadTotals(silent = false): void {
@@ -225,7 +225,7 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Live update: re-fetch the current page (same filter, page, search, sort) and the KPI
+   * Live update: re-fetch the current page (same filter, page, sort) and the KPI
    * totals without the loading skeleton. The table updates the rows in place, keeps expanded
    * orders open and re-fetches their items; changed values flash and count up.
    */
@@ -271,7 +271,7 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Page / page size / search / sort changed in the table. Anything but a page change
+   * Page / page size / sort changed in the table. Anything but a page change
    * goes back to page 1, since the result set changed.
    */
   onPageQueryChange(change: Partial<ServerQueryRequest>): void {
@@ -289,7 +289,7 @@ export class PlanningVsProductionOverview implements OnInit {
     this.load();
   }
 
-  /** Every item row for the current filter + search + sort (all orders), for the Excel export. */
+  /** Every item row for the current filter + sort (all orders), for the Excel export. */
   readonly fetchAllRows = (): Observable<IPvpItemRow[]> =>
     this.service.GetOverviewExport(this.filter(), this.pageQuery());
 
@@ -300,7 +300,6 @@ export class PlanningVsProductionOverview implements OnInit {
     this.service.GetOverviewItems(
       deliveryOrderId,
       this.filter(),
-      this.pageQuery().globalSearch,
     );
 
   /**
