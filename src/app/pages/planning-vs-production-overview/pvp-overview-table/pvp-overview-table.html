@@ -327,9 +327,8 @@
             </td>
             } @case ('Status') {
             <td>
-              @if (row.node.Status) {
+              @if (statusLabel(row.node.Status)) {
               <span
-                class="pvp-badge"
                 [class]="'pvp-badge ' + statusClass(row.node.Status)"
                 >{{ statusLabel(row.node.Status) }}</span
               >

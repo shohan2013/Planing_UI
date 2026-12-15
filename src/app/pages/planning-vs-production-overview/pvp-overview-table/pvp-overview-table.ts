@@ -55,6 +55,15 @@ interface IFlatRow {
   expanded: boolean;
 }
 
+/** Badge style per status. Keyed by value, so renaming a label never loses its colour. */
+const STATUS_CLASSES: Record<PvpStatus, string> = {
+  [PvpStatus.NotPlanned]: 'pvp-badge--not-planned',
+  [PvpStatus.PartiallyPlanned]: 'pvp-badge--partially-planned',
+  [PvpStatus.FullyPlanned]: 'pvp-badge--fully-planned',
+  [PvpStatus.InProduction]: 'pvp-badge--in-production',
+  [PvpStatus.Completed]: 'pvp-badge--completed',
+};
+
 const LIVE_LABELS: Record<PvpLiveStatus, string> = {
   connecting: 'Connecting…',
   live: 'Live',
@@ -454,9 +463,9 @@ export class PvpOverviewTable {
     return pvpStatusLabel(status);
   }
 
-  /** Badge modifier from the name, e.g. 'pvp-badge--in-production'. */
+  /** Badge modifier of a status, e.g. 'pvp-badge--in-production'. */
   statusClass(status: PvpStatus | undefined): string {
-    return 'pvp-badge--' + pvpStatusLabel(status).toLowerCase().replace(/\s+/g, '-');
+    return STATUS_CLASSES[status] ?? '';
   }
 
   /**

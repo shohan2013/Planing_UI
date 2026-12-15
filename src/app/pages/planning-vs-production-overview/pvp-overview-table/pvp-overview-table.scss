@@ -554,33 +554,39 @@ th.pvp-num .pvp-th {
   }
 }
 
-/* Status badges */
+/* Status badges: one colour family per status, so they are easy to tell apart */
 .pvp-badge {
   display: inline-block;
   padding: 0.25rem 0.65rem;
   border-radius: 7px;
   font-size: 0.74rem;
   font-weight: 600;
+  white-space: nowrap;
 
+  // red
   &--not-planned {
-    background: #fde8e8;
-    color: #b91c1c;
+    background: #fecaca;
+    color: #991b1b;
   }
+  // yellow
   &--partially-planned {
-    background: #fdecc8;
-    color: #a15c07;
+    background: #fef08a;
+    color: #713f12;
   }
+  // blue, as Planned elsewhere on the page
   &--fully-planned {
-    background: #d9f5ee;
-    color: #0f766e;
+    background: #bfdbfe;
+    color: #1e3a8a;
   }
+  // orange
   &--in-production {
-    background: #dde9fd;
-    color: #1d4ed8;
+    background: #fdba74;
+    color: #7c2d12;
   }
+  // green, as Produced elsewhere on the page
   &--completed {
-    background: #dcfce7;
-    color: #15803d;
+    background: #bbf7d0;
+    color: #14532d;
   }
 }
 
