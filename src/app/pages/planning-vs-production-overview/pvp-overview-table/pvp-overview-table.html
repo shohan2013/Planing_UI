@@ -203,14 +203,17 @@
                 </span>
                 }
                 <div class="pvp-name__body">
-                <span class="pvp-name__label">{{ row.node.Label }}</span>
+                <span class="pvp-name__head">
+                  <span class="pvp-name__label">{{ row.node.Label }}</span>
+                  <!-- Item count, right after the order no. (order rows only, once known). -->
+                  @if (row.node.ItemCount != null) {
+                  <span class="pvp-count" title="Number of items">{{ row.node.ItemCount }}</span>
+                  }
+                </span>
                 @if (row.node.SubLabel) {
                 <span class="pvp-name__sub">{{ row.node.SubLabel }}</span>
                 }
-                <!-- Item count is known only once the order's items are loaded. -->
-                @if (row.node.ItemsLoaded) {
-                <span class="pvp-count">{{ row.node.Children.length }}</span>
-                } @if (isNew) {
+                @if (isNew) {
                 <span class="pvp-new-badge" title="Added by a live update"
                   >New</span
                 >

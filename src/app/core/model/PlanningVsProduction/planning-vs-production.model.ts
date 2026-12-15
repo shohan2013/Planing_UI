@@ -45,6 +45,8 @@ export interface IPvpOrderRow {
   ProducedQty: number;
   /** Production plans made for this order; empty / null when not planned yet. */
   OriginalPPInformation: IOriginalPPInformation[] | null;
+  /** Number of items in the order. Until the API sends it, the count shows only after the row is expanded. */
+  ItemCount?: number | null;
 }
 
 export interface IOriginalPPInformation {
@@ -153,6 +155,7 @@ export interface IPvpTreeNode extends IPvpTotals {
   CustomerName?: string; // order rows only
   OrderId?: number; // order rows only: DeliveryOrderId, used to load its items
   ItemsLoaded?: boolean; // order rows only: Children hold the order's items (possibly none)
+  ItemCount?: number | null; // order rows only: number of items; null when not known yet
   Plans?: IOriginalPPInformation[]; // order rows only: its production plans
   OrderDate?: string;
   Status?: PvpStatus;

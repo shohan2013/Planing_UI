@@ -60,6 +60,7 @@ export function buildPvpTree(orders: IPvpOrderRow[], itemsByOrder: ReadonlyMap<n
     CustomerName: o.CustomerName,
     OrderId: o.DeliveryOrderId,
     ItemsLoaded: itemsByOrder.has(o.DeliveryOrderId),
+    ItemCount: itemsByOrder.get(o.DeliveryOrderId)?.length ?? o.ItemCount,
     Plans: uniquePlans(o.OriginalPPInformation),
     OrderDate: o.OrderDate,
     ...computeTotals([o]),
