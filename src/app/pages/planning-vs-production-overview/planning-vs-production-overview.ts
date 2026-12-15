@@ -20,6 +20,7 @@ import {
   IPvpItemScope,
   IPvpOption,
   IPvpOrderRow,
+  IPvpPlanScope,
   IPvpTotals,
 } from 'src/app/core/model/PlanningVsProduction/planning-vs-production.model';
 import { EMPTY_PVP_TOTALS } from 'src/app/core/model/PlanningVsProduction/planning-vs-production.util';
@@ -64,6 +65,7 @@ function defaultFilter(unitId: number | null = null): IPvpFilter {
     CustomerId: 0,
     DeliveryOrderId: 0,
     ItemId: 0,
+    ProductionPlanId: 0,
     FromDate: toIsoDate(monthAgo),
     ToDate: toIsoDate(today),
     Status: null,
@@ -91,10 +93,12 @@ export class PlanningVsProductionOverview implements OnInit {
   readonly businesses = signal<IBusiness[]>([]);
   readonly customers = signal<IPvpOption[]>([]);
   readonly deliveryOrders = signal<IPvpOption[]>([]);
+  readonly plans = signal<IPvpOption[]>([]);
   readonly items = signal<IPvpOption[]>([]);
   readonly businessesLoading = signal(false);
   readonly customersLoading = signal(false);
   readonly deliveryOrdersLoading = signal(false);
+  readonly plansLoading = signal(false);
   readonly itemsLoading = signal(false);
 
   /** Aggregated delivery orders on the current page (their items load on expand). */
@@ -123,6 +127,7 @@ export class PlanningVsProductionOverview implements OnInit {
   private businessesSub: Subscription | null = null;
   private customersSub: Subscription | null = null;
   private deliveryOrdersSub: Subscription | null = null;
+  private plansSub: Subscription | null = null;
   private itemsSub: Subscription | null = null;
 
   ngOnInit(): void {
@@ -392,6 +397,33 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
+   * Production plans (PP) are searched by typed text within the selected unit; business is
+   * optional. Without a unit or text nothing is fetched. A newer search replaces one in flight.
+   */
+  loadPlans(scope: IPvpPlanScope): void {
+    this.plansSub?.unsubscribe();
+    if (!scope.UnitId || !scope.Search?.trim()) {
+      this.plans.set([]);
+      this.plansLoading.set(false);
+      return;
+    }
+    this.plansLoading.set(true);
+    this.plansSub = this.service
+      .GetProductionPlans(scope)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.plansLoading.set(false)),
+      )
+      .subscribe({
+        next: (list) => this.plans.set(list ?? []),
+        error: () => {
+          this.plans.set([]);
+          this.toastr.error('Failed to load production plans.');
+        },
+      });
+  }
+
+  /**
    * Items are searched by typed prefix within the selected unit
    * (Common/ItemList?unitId=&searchText=); without a unit or a prefix nothing is
    * fetched. A newer search replaces one still in flight.
@@ -441,6 +473,7 @@ export class PlanningVsProductionOverview implements OnInit {
       BusinessId: null,
       CustomerId: null,
     });
+    this.loadPlans({ UnitId: unitId, BusinessId: null });
     this.loadItems({ UnitId: unitId, Prefix: '' });
     this.refresh();
   }

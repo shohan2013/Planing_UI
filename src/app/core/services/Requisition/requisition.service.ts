@@ -6,10 +6,19 @@ import { environment } from '../../../../environments/environment';
 import { GlobalConstant } from 'src/app/core/constants/global.constants';
 import { IRequisition } from 'src/app/core/model/Requisition/Requisition';
 
-import { ServerQueryRequest, ServerQueryResponse } from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
+import {
+  ServerQueryRequest,
+  ServerQueryResponse,
+} from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
 
-import { IViewRequisitionHeader, IViewRequisitionLine } from 'src/app/core/model/Requisition/ViewRequisition';
-import { IBulkRequisitionItem, IBulkRequisitionItemsRequest } from '../../model/Requisition/BulkRequisitionItems';
+import {
+  IViewRequisitionHeader,
+  IViewRequisitionLine,
+} from 'src/app/core/model/Requisition/ViewRequisition';
+import {
+  IBulkRequisitionItem,
+  IBulkRequisitionItemsRequest,
+} from '../../model/Requisition/BulkRequisitionItems';
 import { IDropdownBind } from '../../model/Common/dropdown-bind';
 import {
   IAddRequisitionLineRequest,
@@ -25,16 +34,22 @@ import { IItem } from '../../model/Common/Items/Item';
 // import { IACRLBulkFilters } from '../../model/Requisition/ACRLBulkFilters';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class RequisitionService {
-
   constructor(private http: HttpClient) {}
 
-
-    GetItemList(unitId: number, searchText: string, businessId: number, fromDate: string, toDate: string, productTypeId: number, reqId: number | null = null): Observable<IItem[]> {
+  GetItemList(
+    unitId: number,
+    searchText: string,
+    businessId: number,
+    fromDate: string,
+    toDate: string,
+    productTypeId: number,
+    reqId: number | null = null,
+  ): Observable<IItem[]> {
     return this.http.get<IItem[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.RequisitionSingleItemSearch}`,
       {
         params: {
           unitId,
@@ -49,37 +64,34 @@ export class RequisitionService {
     );
   }
 
+  GetRequisition(
+    request: ServerQueryRequest,
+    unitId: number = 0,
+    businessId: number = 0,
+  ): Observable<ServerQueryResponse<IViewRequisitionHeader>> {
+    return this.http.get<ServerQueryResponse<IViewRequisitionHeader>>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.getRequisition}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&UnitId=${unitId}&BusinessId=${businessId}&PageIndex=${request.page}&PageSize=${request.pageSize}`,
+    );
+  }
 
-
-
-
-
-GetRequisition(request: ServerQueryRequest, unitId: number = 0, businessId: number = 0): Observable<ServerQueryResponse<IViewRequisitionHeader>> {
-return this.http.get<ServerQueryResponse<IViewRequisitionHeader>>(
-`${environment.API_URL}${GlobalConstant.API_END_POINTS.getRequisition}?GlobalSearch=${encodeURIComponent(request.globalSearch ?? '')}&UnitId=${unitId}&BusinessId=${businessId}&PageIndex=${request.page}&PageSize=${request.pageSize}`
-);
-}
-
-GetLinesByReqId(reqId: number): Observable<IViewRequisitionLine[]> {
-return this.http.get<IViewRequisitionLine[]>(
-`${environment.API_URL}${GlobalConstant.API_END_POINTS.getRequisitionLines}?ReqID=${reqId}`
-);
-}
+  GetLinesByReqId(reqId: number): Observable<IViewRequisitionLine[]> {
+    return this.http.get<IViewRequisitionLine[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.getRequisitionLines}?ReqID=${reqId}`,
+    );
+  }
 
   addData(model: IRequisition): Observable<any> {
     return this.http.post(
       environment.API_URL + GlobalConstant.API_END_POINTS.addRequisition,
-      model
+      model,
     );
   }
 
   // updateData(model: IRequisition): Observable<any> {
   //   console.log("REQ CREATE",model);
   //   return this.http.put(environment.API_URL + GlobalConstant.API_END_POINTS.updateRequisition,model);
-  
+
   // }
-
-
 
   deleteData(reqId: number): Observable<any> {
     const enroll = Number(localStorage.getItem('Enroll'));
@@ -90,42 +102,67 @@ return this.http.get<IViewRequisitionLine[]>(
     };
 
     //return this.http.put(`${environment.API_URL}${GlobalConstant.API_END_POINTS.deleteRequisition}`, requestBody);
-  
-      return this.http.put(
-        environment.API_URL+GlobalConstant.API_END_POINTS.deleteRequisition,
-         requestBody
-        );
 
+    return this.http.put(
+      environment.API_URL + GlobalConstant.API_END_POINTS.deleteRequisition,
+      requestBody,
+    );
   }
 
-
-
-    updateHeaderRemarks(model: IUpdateRequisitionHeaderRequest): Observable<IApiResponse> {
-    return this.http.put<IApiResponse>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.updateRequisition}`, model);
+  updateHeaderRemarks(
+    model: IUpdateRequisitionHeaderRequest,
+  ): Observable<IApiResponse> {
+    return this.http.put<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.updateRequisition}`,
+      model,
+    );
   }
 
   addLines(model: IAddRequisitionLinesRequest): Observable<IApiResponse> {
-    return this.http.post<IApiResponse>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.addRequisitionLines}`, model);
+    return this.http.post<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.addRequisitionLines}`,
+      model,
+    );
   }
 
   updateLine(model: IUpdateRequisitionLineRequest): Observable<IApiResponse> {
-    return this.http.put<IApiResponse>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.updateRequisitionLine}`, model);
+    return this.http.put<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.updateRequisitionLine}`,
+      model,
+    );
   }
 
   deleteLine(model: IDeleteRequisitionLineRequest): Observable<IApiResponse> {
-    return this.http.put<IApiResponse>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.deleteRequisitionLine}`, model);
+    return this.http.put<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.deleteRequisitionLine}`,
+      model,
+    );
   }
 
   addLineRequest(model: IAddRequisitionLineRequest): Observable<IApiResponse> {
-    return this.http.post<IApiResponse>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.addRequisitionLineRequest}`, model);
+    return this.http.post<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.addRequisitionLineRequest}`,
+      model,
+    );
   }
 
-  changeLineRequest(model: IChangeRequisitionLineRequest): Observable<IApiResponse> {
-    return this.http.post<IApiResponse>(`${environment.API_URL}${GlobalConstant.API_END_POINTS.changeRequisitionLineRequest}`, model);
+  changeLineRequest(
+    model: IChangeRequisitionLineRequest,
+  ): Observable<IApiResponse> {
+    return this.http.post<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.changeRequisitionLineRequest}`,
+      model,
+    );
   }
 
-  withdrawLineRequest(requestBatchId: string, enroll: number): Observable<IApiResponse> {
-    return this.http.put<IApiResponse>( `${environment.API_URL}${GlobalConstant.API_END_POINTS.withdrawRequisitionLineRequest}`, { RequestBatchId: requestBatchId, Enroll: enroll }, );
+  withdrawLineRequest(
+    requestBatchId: string,
+    enroll: number,
+  ): Observable<IApiResponse> {
+    return this.http.put<IApiResponse>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.withdrawRequisitionLineRequest}`,
+      { RequestBatchId: requestBatchId, Enroll: enroll },
+    );
   }
 
   GetLineHistory(reqLineId: number): Observable<IRequisitionLineHistory[]> {
@@ -135,16 +172,15 @@ return this.http.get<IViewRequisitionLine[]>(
     );
   }
 
-
-
-
-
-
-
-
-
-
-  GetRequisitionCount(fromDate: string, toDate: string, unitId: number, businessId: number, itemId: number, productTypeId: number, excludeReqId: number = 0): Observable<number> {
+  GetRequisitionCount(
+    fromDate: string,
+    toDate: string,
+    unitId: number,
+    businessId: number,
+    itemId: number,
+    productTypeId: number,
+    excludeReqId: number = 0,
+  ): Observable<number> {
     return this.http.get<number>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.requisitionItemCount}`,
       {
@@ -161,64 +197,66 @@ return this.http.get<IViewRequisitionLine[]>(
     );
   }
 
+  // GetACRLBulkFilters(unitId: number, businessId: number): Observable<IACRLBulkFilters> {
+  //   return this.http.get<IACRLBulkFilters>(
+  //     `${environment.API_URL}${GlobalConstant.API_END_POINTS.ACRLBulkFilters}`,
+  //     { params: { UnitId: unitId, BusinessId: businessId } },
+  //   );
+  // }
 
+  GetACRLtilesSize(
+    unitId: number,
+    businessId: number,
+  ): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.ACRLtilesSize}`,
+      { params: { unitId, businessId } },
+    );
+  }
 
+  GetACRLtilesSubCategory(
+    unitId: number,
+    businessId: number,
+    sizeId: number,
+  ): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.ACRLtilesSubCategory}`,
+      { params: { unitId, businessId, sizeId } },
+    );
+  }
 
+  GetItemDimentionGrade(
+    unitId: number,
+    businessId: number,
+  ): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.ItemDimentionGrade}`,
+      { params: { unitId, businessId } },
+    );
+  }
 
-
-
-// GetACRLBulkFilters(unitId: number, businessId: number): Observable<IACRLBulkFilters> {
-//   return this.http.get<IACRLBulkFilters>(
-//     `${environment.API_URL}${GlobalConstant.API_END_POINTS.ACRLBulkFilters}`,
-//     { params: { UnitId: unitId, BusinessId: businessId } },
-//   );
-// }
-
-GetACRLtilesSize(unitId: number, businessId: number): Observable<IDropdownBind[]> {
-  return this.http.get<IDropdownBind[]>(
-    `${environment.API_URL}${GlobalConstant.API_END_POINTS.ACRLtilesSize}`,
-    { params: { unitId, businessId } },
-  );
-}
-
-GetACRLtilesSubCategory(unitId: number, businessId: number, sizeId: number): Observable<IDropdownBind[]> {
-  return this.http.get<IDropdownBind[]>(
-    `${environment.API_URL}${GlobalConstant.API_END_POINTS.ACRLtilesSubCategory}`,
-    { params: { unitId, businessId, sizeId } },
-  );
-}
-
-GetItemDimentionGrade(unitId: number, businessId: number): Observable<IDropdownBind[]> {
-  return this.http.get<IDropdownBind[]>(
-    `${environment.API_URL}${GlobalConstant.API_END_POINTS.ItemDimentionGrade}`,
-    { params: { unitId, businessId } },
-  );
-}
-
-
-GetBulkItems(request: IBulkRequisitionItemsRequest, pagination: ServerQueryRequest): Observable<ServerQueryResponse<IBulkRequisitionItem>> {
-  return this.http.get<ServerQueryResponse<IBulkRequisitionItem>>(
-    `${environment.API_URL}${GlobalConstant.API_END_POINTS.bulkRequisitionItems}`,
-    {
-      params: {
-        UnitId: request.UnitID,
-        BusinessId: request.BusinessID,
-        FromDate: String(request.FromDate),
-        ToDate: String(request.ToDate),
-        ProductTypeId: request.ProductTypeId,
-        ExcludeReqId: request.ExcludeReqId,
-        SizeId: request.SizeID ?? 0,
-        SubCategoryId: request.SubCategoryID ?? 0,
-        GradeId: request.GradeID ?? 0,
-        GlobalSearch: pagination.globalSearch ?? '',
-        PageIndex: pagination.page,
-        PageSize: pagination.pageSize,
+  GetBulkItems(
+    request: IBulkRequisitionItemsRequest,
+    pagination: ServerQueryRequest,
+  ): Observable<ServerQueryResponse<IBulkRequisitionItem>> {
+    return this.http.get<ServerQueryResponse<IBulkRequisitionItem>>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.bulkRequisitionItems}`,
+      {
+        params: {
+          UnitId: request.UnitID,
+          BusinessId: request.BusinessID,
+          FromDate: String(request.FromDate),
+          ToDate: String(request.ToDate),
+          ProductTypeId: request.ProductTypeId,
+          ExcludeReqId: request.ExcludeReqId,
+          SizeId: request.SizeID ?? 0,
+          SubCategoryId: request.SubCategoryID ?? 0,
+          GradeId: request.GradeID ?? 0,
+          GlobalSearch: pagination.globalSearch ?? '',
+          PageIndex: pagination.page,
+          PageSize: pagination.pageSize,
+        },
       },
-    },
-  );
-}
-
-
-
-
+    );
+  }
 }

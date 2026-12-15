@@ -11,6 +11,7 @@ import {
   IPvpItemRow,
   IPvpOption,
   IPvpOverviewResponse,
+  IPvpPlanScope,
   IPvpTotals,
 } from '../../model/PlanningVsProduction/planning-vs-production.model';
 import { ServerQueryRequest } from '../../model/Common/Pagination/ServerQueryRequest';
@@ -25,6 +26,7 @@ function filterValues(filter: IPvpFilter): ParamValues {
     CustomerId: filter.CustomerId,
     DeliveryOrderId: filter.DeliveryOrderId,
     ItemId: filter.ItemId,
+    ProductionPlanId: filter.ProductionPlanId,
     FromDate: filter.FromDate,
     ToDate: filter.ToDate,
     // Not selected ("All Status") is sent as 0; real statuses are 1-5 (PvpStatus).
@@ -68,7 +70,7 @@ export class PlanningVsProductionService {
 
   /**
    * GET PlanningVsProduction/GetOverview?UnitId=&BusinessId=&CustomerId=&DeliveryOrderId=&ItemId=
-   *   &FromDate=&ToDate=&Status=&PageIndex=&PageSize=&SortBy=&SortOrder=
+   *   &ProductionPlanId=&FromDate=&ToDate=&Status=&PageIndex=&PageSize=&SortBy=&SortOrder=
    * Paged by delivery order: `query.page` / `query.pageSize` count delivery orders (see IPvpOverviewResponse).
    * `query` is the shared ServerQueryRequest, sent as the same PascalCase keys as GetMergedPlanning.
    */
@@ -84,7 +86,7 @@ export class PlanningVsProductionService {
 
   /**
    * GET PlanningVsProduction/GetOverviewItems?DeliveryOrderId=&UnitId=&BusinessId=&CustomerId=
-   *   &ItemId=&FromDate=&ToDate=&Status=
+   *   &ItemId=&ProductionPlanId=&FromDate=&ToDate=&Status=
    * Every item row of one delivery order (not paged: no PageIndex / PageSize), loaded when its
    * row is expanded. Gets the same filter as GetOverview so the items shown match
    * what the order row was counted from.
@@ -125,7 +127,7 @@ export class PlanningVsProductionService {
 
   /**
    * GET PlanningVsProduction/GetOverviewTotals?UnitId=&BusinessId=&CustomerId=&DeliveryOrderId=
-   *   &ItemId=&FromDate=&ToDate=&Status=
+   *   &ItemId=&ProductionPlanId=&FromDate=&ToDate=&Status=
    * KPI totals across everything the filter matches. No paging / sort, so moving
    * through the table never changes (or re-requests) the KPI cards.
    */
@@ -174,6 +176,25 @@ export class PlanningVsProductionService {
       .get<
         ILookupDto[]
       >(`${environment.API_URL}${GlobalConstant.API_END_POINTS.PlanningVsProductionDeliveryOrders}`, { params })
+      .pipe(map(toOptions));
+  }
+
+  /**
+   * GET Common/GetProductionPlans?unitId=&businessId=&search=
+   * Production plans of the unit whose PPNO contains the typed text, as { ID, Name: PPNO }.
+   * Without a unit or typed text no request is sent. Business is optional (0 = all).
+   */
+  GetProductionPlans(scope: IPvpPlanScope): Observable<IPvpOption[]> {
+    const search = scope.Search?.trim();
+    if (!scope.UnitId || !search) return of([]);
+    const params = new HttpParams()
+      .set('unitId', scope.UnitId)
+      .set('businessId', scope.BusinessId ?? 0)
+      .set('search', search);
+    return this.http
+      .get<
+        ILookupDto[]
+      >(`${environment.API_URL}${GlobalConstant.API_END_POINTS.PlanningVsProductionPlans}`, { params })
       .pipe(map(toOptions));
   }
 }

@@ -43,6 +43,15 @@ export interface IPvpOrderRow {
   OrderQty: number;
   PlannedQty: number;
   ProducedQty: number;
+  /** Production plans made for this order; empty / null when not planned yet. */
+  OriginalPPInformation: IOriginalPPInformation[] | null;
+}
+
+export interface IOriginalPPInformation {
+  /** Production plan id. */
+  ID: number;
+  /** Production Plan No. (PPNO). */
+  Code: string;
 }
 
 /**
@@ -73,6 +82,8 @@ export interface IPvpFilter {
   CustomerId: number;
   DeliveryOrderId: number;
   ItemId: number;
+  /** Id of the production plan picked by its PP no.; 0 / null = all. */
+  ProductionPlanId: number;
   FromDate: string;
   ToDate: string;
   Status: PvpStatus | null;
@@ -90,6 +101,14 @@ export interface IPvpDeliveryOrderScope extends Pick<
   'UnitId' | 'BusinessId' | 'CustomerId'
 > {
   Prefix?: string;
+}
+
+/** Unit / business plus typed text that scope the Production Plan (PP) search (null business = all). */
+export interface IPvpPlanScope extends Pick<
+  IPvpFilter,
+  'UnitId' | 'BusinessId'
+> {
+  Search?: string;
 }
 
 /** Unit selection plus typed text that scope the item search (Common/ItemList). */
@@ -134,6 +153,7 @@ export interface IPvpTreeNode extends IPvpTotals {
   CustomerName?: string; // order rows only
   OrderId?: number; // order rows only: DeliveryOrderId, used to load its items
   ItemsLoaded?: boolean; // order rows only: Children hold the order's items (possibly none)
+  Plans?: IOriginalPPInformation[]; // order rows only: its production plans
   OrderDate?: string;
   Status?: PvpStatus;
   Children: IPvpTreeNode[];

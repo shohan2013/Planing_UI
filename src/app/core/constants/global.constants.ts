@@ -55,6 +55,7 @@ export const GlobalConstant = {
     //Line Request Approval
     acceptRequisitionLineRequest: 'RequisitionApproval/AcceptRequest',
     rejectRequisitionLineRequest: 'RequisitionApproval/RejectRequest',
+    RequisitionSingleItemSearch: 'Requisition/ItemList',
     RequisitionNotificationEligibility:
       'RequisitionApproval/NotificationEligibility',
     RequisitionRequestNotifications:
@@ -92,6 +93,7 @@ export const GlobalConstant = {
     Customers: 'Common/GetCustomerUnitWise',
     MachineUtilization: 'MachineDashboard/GetMachineUtilization',
     PlanningVsProductionDeliveryOrders: 'Common/GetDeliveryOrders',
+    PlanningVsProductionPlans: 'Common/GetProductionPlans',
     PlanningVsProductionOverview: 'PlanningVsProduction/GetOverview',
     PlanningVsProductionOverviewTotals:
       'PlanningVsProduction/GetOverviewTotals',

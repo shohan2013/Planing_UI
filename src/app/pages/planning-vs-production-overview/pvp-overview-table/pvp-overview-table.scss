@@ -1,5 +1,7 @@
+// Sized by the card's own width, so it also adapts when the sidebar opens / closes.
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 $pvp-border: #e8edf5;
@@ -45,12 +47,13 @@ $pvp-line: #eef2f7;
   }
 }
 
+// Total Orders chip: same purple as the Total Order Qty card (pvp-kpi--purple).
 .pvp-chip {
   margin-left: 0.35rem;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: #eef4ff;
-  color: #2563eb;
+  background: #fae8ff;
+  color: #a21caf;
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -320,9 +323,9 @@ $pvp-accent: #2563eb;
     position: sticky;
     left: 0;
     z-index: 1;
-    width: 340px;
-    min-width: 340px;
-    max-width: 340px;
+    width: var(--pvp-name-w, 340px);
+    min-width: var(--pvp-name-w, 340px);
+    max-width: var(--pvp-name-w, 340px);
     background: inherit;
   }
 
@@ -415,6 +418,21 @@ th.pvp-num .pvp-th {
   align-items: center;
   gap: 0.5rem;
 
+  // Item rows: no box of its own, the code and name sit directly in .pvp-name.
+  &__body {
+    display: contents;
+
+    // Order rows: PP numbers follow the order no. and wrap below it when there is no room.
+    .pvp-row--order & {
+      display: flex;
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.5rem;
+      min-width: 0;
+    }
+  }
+
   &__label {
     flex: 0 0 auto;
     min-width: 110px;
@@ -457,6 +475,38 @@ th.pvp-num .pvp-th {
   .btn-link {
     font-size: 0.82rem;
     text-decoration: none;
+  }
+}
+
+/* Production plan numbers on an order row, in the "planning" blue */
+.pvp-plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.pvp-plan {
+  max-width: 100%;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &--more {
+    border-style: dashed;
+    background: #fff;
+
+    &:hover {
+      background: #dbeafe;
+    }
   }
 }
 
@@ -717,5 +767,111 @@ $pvp-new: #2563eb;
 
   .pvp-live__dot {
     animation: none !important;
+  }
+}
+
+/* ---------- Small laptop: tighter toolbar, columns and paging ---------- */
+@container (max-width: 1239.98px) {
+  .pvp-toolbar {
+    padding: 0.55rem 0.85rem;
+  }
+
+  .pvp-tool-btn {
+    height: 32px;
+    padding: 0 0.7rem;
+    font-size: 0.78rem;
+  }
+
+  .pvp-table-wrap {
+    max-height: calc(100vh - 425px); // table and paging fit on one laptop screen
+  }
+
+  .pvp-table {
+    --pvp-name-w: 270px;
+    --pvp-bar-min: 115px;
+    font-size: 0.8rem;
+
+    th,
+    td {
+      padding: 0.4rem 0.6rem;
+    }
+
+    thead th {
+      font-size: 0.75rem;
+    }
+  }
+
+  .pvp-name__label {
+    min-width: 0;
+  }
+
+  // Shared pagination, compacted on this page only.
+  :host ::ng-deep app-pagination {
+    > div {
+      padding: 0.5rem 0.85rem !important;
+    }
+
+    // Long page counts go below the text instead of off the edge.
+    > div > div {
+      flex-wrap: wrap;
+    }
+
+    // Keep "Rows per page" and "Showing ..." on one line.
+    > div > div > div:first-child {
+      flex-wrap: nowrap !important;
+    }
+
+    label,
+    .text-muted {
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .pagination {
+      flex-wrap: nowrap;
+      gap: 0.2rem;
+    }
+
+    .page-item .page-link {
+      // !important: the component's own 42px rules are more specific.
+      width: 32px !important;
+      min-width: 32px !important;
+      height: 32px !important;
+      margin: 0;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+    }
+  }
+}
+
+@container (max-width: 979.98px) {
+  :host ::ng-deep app-pagination {
+    .pagination {
+      gap: 0.1rem;
+    }
+
+    .page-item .page-link {
+      width: 28px !important;
+      min-width: 28px !important;
+      height: 28px !important;
+    }
+  }
+}
+
+// Phone / very narrow: leave most of the width to the scrolling columns.
+@container (max-width: 639.98px) {
+  .pvp-table {
+    --pvp-name-w: 190px;
+  }
+
+  :host ::ng-deep app-pagination {
+    > div > div > div:first-child,
+    .pagination {
+      flex-wrap: wrap !important;
+      justify-content: center;
+    }
   }
 }

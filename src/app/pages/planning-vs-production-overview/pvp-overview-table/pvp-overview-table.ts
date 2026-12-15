@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +20,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
+  IOriginalPPInformation,
   IPvpColumn,
   IPvpItemRow,
   IPvpOrderRow,
@@ -70,6 +71,9 @@ const LIVE_TITLES: Record<PvpLiveStatus, string> = {
 
 /** How long a row added by a live update keeps its "new" highlight (matches the CSS animation). */
 const NEW_ROW_MS = 6000;
+
+/** PP numbers shown on an order row before the rest are folded into "+N". */
+const MAX_PLANS_SHOWN = 2;
 
 const DEFAULT_COLUMNS: IPvpColumn[] = [
   { Key: 'OrderDate', Title: 'Order Date', Visible: true, Sortable: 'OrderDate' },
@@ -141,6 +145,9 @@ export class PvpOverviewTable {
 
   readonly exporting = signal(false);
   readonly expanded = signal<Set<string>>(new Set());
+  /** Order rows (by key) showing every PP number instead of the first few. */
+  readonly allPlansShown = signal<ReadonlySet<string>>(new Set());
+  readonly maxPlansShown = MAX_PLANS_SHOWN;
   readonly columns = signal<IPvpColumn[]>(DEFAULT_COLUMNS.map((c) => ({ ...c })));
 
   readonly visibleColumns = computed(() => this.columns().filter((c) => c.Visible));
@@ -371,6 +378,18 @@ export class PvpOverviewTable {
     if (bar && el && Math.abs(el.scrollLeft - bar.scrollLeft) > 1) el.scrollLeft = bar.scrollLeft;
   }
 
+  /** PP numbers to show on an order row: the first few, or all once "+N" was clicked. */
+  shownPlans(node: IPvpTreeNode): IOriginalPPInformation[] {
+    const plans = node.Plans ?? [];
+    return this.allPlansShown().has(node.Key) ? plans : plans.slice(0, MAX_PLANS_SHOWN);
+  }
+
+  /** "+N" / "Less" on an order row; doesn't expand the row itself. */
+  togglePlans(node: IPvpTreeNode, event: Event): void {
+    event.stopPropagation();
+    this.allPlansShown.update((s) => (s.has(node.Key) ? without(s, node.Key) : new Set(s).add(node.Key)));
+  }
+
   toggle(row: IFlatRow): void {
     if (!row.expandable || !row.node.OrderId) return;
     if (row.expanded) {
@@ -463,7 +482,8 @@ export class PvpOverviewTable {
   private downloadCsv(rows: IPvpItemRow[]): void {
     const header = ['Delivery Order', 'Item Code', 'Item Name'];
     const pick: [string, string, (r: IPvpItemRow) => string | number][] = [
-      ['OrderDate', 'Order Date', (r) => r.OrderDate],
+      // Date only, same format as the table (the API value carries a time part).
+      ['OrderDate', 'Order Date', (r) => (r.OrderDate ? formatDate(r.OrderDate, 'dd MMM yyyy', 'en-US') : '')],
       ['PlanningProgress', 'Planning %', (r) => (r.OrderQty ? ((r.PlannedQty / r.OrderQty) * 100).toFixed(1) : 0)],
       ['ProductionProgress', 'Production %', (r) => (r.OrderQty ? ((r.ProducedQty / r.OrderQty) * 100).toFixed(1) : 0)],
       ['OrderQty', 'Order Qty', (r) => r.OrderQty],
