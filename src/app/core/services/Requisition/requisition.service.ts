@@ -43,10 +43,16 @@ export class RequisitionService {
 
 GetItemList(unitId: number, searchText: string, businessId: number): Observable<IItem[]> {
   return this.http.get<IItem[]>(
-    `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}`,
+    `${environment.API_URL}${GlobalConstant.API_END_POINTS.RequisitionSingleItemSearch}`,
     { params: { unitId, searchText, businessId } },
   );
 }
+
+
+
+
+
+
 
 GetSalesStockAssessment(itemIds: number[], unitId: number, businessId: number, fromDate: string, toDate: string): Observable<ISalesNStock[]> {
   return this.http.post<ISalesNStock[]>(
