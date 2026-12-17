@@ -1,5 +1,6 @@
 import {
   Component,
+  computed,
   EventEmitter,
   Input,
   OnChanges,
@@ -10,10 +11,10 @@ import {
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { Subject, takeUntil } from 'rxjs';
-import {
-  IDeliveryOrder,
-  IDeliveryOrderLine,
-} from 'src/app/core/model/SalesOrder/sales-order-model';
+import { IDeliveryOrder } from 'src/app/core/model/SalesOrder/sales-order-model';
+import { IDynamicResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
+import { SALES_ORDER_LINE_COLUMNS } from 'src/app/core/model/SalesOrder/dynamic-column-model';
+import { resolveDynamicColumns } from 'src/app/core/utils/resolve-dynamic-columns';
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
 import { DateTimePipe } from '../../../shared/pipes/date-time-pipe';
 
@@ -42,18 +43,28 @@ export class DeliveryOrderView implements OnChanges, OnDestroy {
   headerLoading = signal(false);
   headerError = signal(false);
 
-  lines = signal<IDeliveryOrderLine[]>([]);
+  lineResult = signal<IDynamicResponseSet | null>(null);
   isLoading = signal(false);
+  viewLinesError = signal(false);
+
+  readonly visibleLineColumns = computed(() =>
+    resolveDynamicColumns(this.lineResult()?.Columns ?? [], SALES_ORDER_LINE_COLUMNS),
+  );
 
   constructor(private deliveryOrderService: DeliveryOrderService) {}
 
   /** Header total; falls back to the sum of the lines. */
   get totalQuantity(): number {
     const total = this.header()?.TotalQuantity;
-    if (total != null) {
-      return total;
-    }
-    return this.lines().reduce((sum, line) => sum + (line.Quantity ?? 0), 0);
+    if (total != null) return total;
+
+    return (this.lineResult()?.Rows ?? []).reduce((sum, row) => {
+      return sum + (this.quantityValue(row['Quantity']) ?? 0);
+    }, 0);
+  }
+
+  quantityValue(value: unknown): number | null {
+    return typeof value === 'number' ? value : null;
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -89,19 +100,21 @@ export class DeliveryOrderView implements OnChanges, OnDestroy {
 
   GetOrderDetails(): void {
     if (!this.soid) return;
-    this.lines.set([]);
+    this.lineResult.set(null);
+    this.viewLinesError.set(false);
     this.isLoading.set(true);
 
     this.deliveryOrderService
-      .GetDeliveryOrdersDetails(this.soid, this.workTypeCode)
+      .GetDynamicDOLineDataTest([this.soid], this.workTypeCode)
       .pipe(takeUntil(this.reload$), takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
-          this.lines.set(data ?? []);
+          this.lineResult.set(data);
           this.isLoading.set(false);
         },
         error: () => {
-          this.lines.set([]);
+          this.lineResult.set(null);
+          this.viewLinesError.set(true);
           this.isLoading.set(false);
         },
       });

@@ -2,29 +2,32 @@ import { DynamicColumnDisplay } from '../Common/DynamicResponseSet/dynamic-colum
 
 export const SALES_ORDER_LINE_COLUMNS = [
 
-//PK
+  // PK
   { key: 'ID', label: '' },
 
-  // DO and REQ
+  // DO, REQ and COF
   { key: 'ERPSOID', label: '' },
-  { key: 'Code', label: 'Code' },
+  // { key: 'Code', label: 'Code' },
   { key: 'ProductTypeId', label: '' },
   { key: 'ProductType', label: 'Product Type' },
   { key: 'ProductId', label: '' },
-  { key: 'ProductName', label: 'Item' },
-  { key: 'UomID', label: '' },
-  { key: 'Uom', label: 'UoM' },
-  { key: 'Quantity', label: 'Quantity' },
-  { key: 'PresentStock', label: 'Present Stock' },
-  { key: 'LastPrice', label: 'Last Price' },
-  { key: 'CustomerID', label: '' },
+  { key: 'ProductName', label: 'Product' },
   { key: 'SizeId', label: '' },
   { key: 'Size', label: 'Size' },
+  { key: 'ThicknessId', label: '' },
+  { key: 'ThicknessName', label: 'Thickness' },
+  { key: 'UomID', label: '' },
+  { key: 'Uom', label: 'UOM' },
+  { key: 'Quantity', label: 'Quantity' },
   { key: 'PriorityId', label: '' },
   { key: 'PriorityName', label: 'Priority' },
+  { key: 'CustomerID', label: '' },
+  // { key: 'PresentStock', label: 'Present Stock' },
+  // { key: 'LastPrice', label: 'Last Price' },
 
 
   //COF
+  /*
   { key: 'intID', label: '' },
   { key: 'intCofID', label: '' },
   { key: 'intProductID', label: '' },
@@ -83,6 +86,7 @@ export const SALES_ORDER_LINE_COLUMNS = [
   { key: 'dteCreatedDate', label: 'Created Date' },
   { key: 'intDeletedBy', label: '' },
   { key: 'dteDeteleDate', label: 'Deleted Date' }
+   */
 ] as const satisfies readonly DynamicColumnDisplay[];
 
 

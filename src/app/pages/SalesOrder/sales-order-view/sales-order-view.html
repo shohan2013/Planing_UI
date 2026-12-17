@@ -171,7 +171,7 @@
         <div>
           <span>Total Items</span>
 
-          <strong> {{ lines().length }} </strong>
+            <strong>{{ lineResult()?.Rows?.length ?? 0 }}</strong>
         </div>
       </div>
 
@@ -216,7 +216,29 @@
           }} Items...</span
         >
       </div>
-      } @else if (lines().length > 0) {
+
+
+
+
+
+
+      } @else if (viewLinesError()) {
+      <div class="no-lines">
+        <div class="no-lines-icon">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h6>Could Not Load Order Items</h6>
+        <p>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-secondary"
+            (click)="GetOrderDetails()"
+          >
+            Retry
+          </button>
+        </p>
+      </div>
+      } @else if (lineResult()?.Rows?.length) {
 
       <div class="do-lines-wrapper">
         <div class="table-responsive">
@@ -224,51 +246,55 @@
             <thead>
               <tr>
                 <th class="serial-column">#</th>
-                <th class="type-column">PRODUCT TYPE</th>
-                <th>PRODUCT</th>
-                <th class="size-column">SIZE</th>
-                <th class="uom-column">UOM</th>
-                <th class="quantity-column">QUANTITY</th>
-                <th class="priority-column">PRIORITY</th>
+
+                @for (column of visibleLineColumns(); track column.key) {
+                  <th
+                    [class.type-column]="column.key === 'ProductType'"
+                    [class.size-column]="column.key === 'Size'"
+                    [class.uom-column]="column.key === 'Uom'"
+                    [class.quantity-column]="column.key === 'Quantity'"
+                    [class.priority-column]="column.key === 'PriorityName'"
+                  >
+                    {{ column.label }}
+                  </th>
+                }
               </tr>
             </thead>
 
             <tbody>
-              @for ( line of lines(); track line.ID; let i = $index ) {
+              @for (row of lineResult()!.Rows; track row['ID']; let i = $index) {
+                <tr>
+                  <td class="serial-column">{{ i + 1 }}</td>
 
-              <tr>
-                <td class="serial-column">{{ i + 1 }}</td>
+                  @for (column of visibleLineColumns(); track column.key) {
+                    <td
+                      [class.type-column]="column.key === 'ProductType'"
+                      [class.size-column]="column.key === 'Size'"
+                      [class.uom-column]="column.key === 'Uom'"
+                      [class.quantity-column]="column.key === 'Quantity'"
+                      [class.priority-column]="column.key === 'PriorityName'"
+                    >
+                      @if (column.key === 'ProductName') {
+                        <div class="product-info">
+                          <div class="product-icon">
+                            <i class="fa-solid fa-box"></i>
+                          </div>
 
-                <td class="type-column">{{ line.ProductType || '-' }}</td>
-
-                <td>
-                  <div class="product-info">
-                    <div class="product-icon">
-                      <i class="fa-solid fa-box"></i>
-                    </div>
-
-                    <div class="product-text">
-                      <span> {{ line.ProductName }} </span>
-                      @if (line.ProductId) {
-                      <small class="product-id"
-                        >Product ID : {{ line.ProductId }}</small
-                      >
+                          <div class="product-text">
+                            <span>{{ row[column.key] ?? '-' }}</span>
+                            @if (row['ProductId']) {
+                              <small class="product-id">Product ID : {{ row['ProductId'] }}</small>
+                            }
+                          </div>
+                        </div>
+                      } @else if (column.key === 'Quantity') {
+                        <strong>{{ (quantityValue(row[column.key]) | number: '1.0-2') ?? '-' }}</strong>
+                      } @else {
+                        {{ row[column.key] === '' ? '-' : (row[column.key] ?? '-') }}
                       }
-                    </div>
-                  </div>
-                </td>
-
-                <td class="size-column">{{ line.Size || '-' }}</td>
-
-                <td class="uom-column">{{ line.Uom || '-' }}</td>
-
-                <td class="quantity-column">
-                  <strong>{{ line.Quantity | number: '1.0-2' }}</strong>
-                </td>
-
-                <td class="priority-column">{{ line.PriorityName || '-' }}</td>
-              </tr>
-
+                    </td>
+                  }
+                </tr>
               }
             </tbody>
           </table>

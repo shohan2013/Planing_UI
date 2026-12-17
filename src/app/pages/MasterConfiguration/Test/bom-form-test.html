@@ -533,7 +533,21 @@
                       <td class="serial-column">{{ i + 1 }}</td>
 
                       @for (column of visibleLineColumns(); track column.key) {
-                        <td>{{ row[column.key] ?? '-' }}</td>
+                        @if (column.key === 'ProductName') {
+                          <td>
+                            <div class="product-info">
+                              <div class="product-icon">
+                                <i class="fa-solid fa-box"></i>
+                              </div>
+                              <div class="product-text">
+                                <span>{{ row[column.key] ?? '-' }}</span>
+                                <span class="product-id">Product ID : {{ row['ProductId'] ?? '-' }}</span>
+                              </div>
+                            </div>
+                          </td>
+                        } @else {
+                          <td>{{ row[column.key] ?? '-' }}</td>
+                        }
                       }
                     </tr>
                   }
