@@ -1,5 +1,10 @@
+// Sized by the panel's own width (not the window), so the layout also adapts when the
+// sidebar opens / closes. The z-index keeps open dropdowns above the table's sticky cells.
 :host {
   display: block;
+  container-type: inline-size;
+  position: relative;
+  z-index: 5;
 }
 
 $pvp-control-h: 40px;
@@ -7,6 +12,7 @@ $pvp-border: #dfe5ee;
 $pvp-focus: #2563eb;
 
 .pvp-filters {
+  --pvp-h: #{$pvp-control-h};
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -15,39 +21,138 @@ $pvp-focus: #2563eb;
   border-radius: 14px;
   background: #fff;
   border: 1px solid #e8edf5;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.04);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
+// Narrow panel: fields wrap onto several lines.
 .pvp-field {
   display: flex;
   flex-direction: column;
   min-width: 0;
   flex: 1 1 150px;
 
-  // Unit / Business: short names, compact.
-  &--xs {
-    flex: 1 1 120px;
-    max-width: 150px;
-  }
-  &--sm {
-    flex: 1 1 150px;
-    max-width: 190px;
-  }
-  // Customer / Delivery Order prefix search: room for long names.
-  &--search {
-    flex: 1.5 1 240px;
-    max-width: 320px;
-  }
-  &--lg {
+  &--search,
+  &--item {
     flex: 2 1 240px;
   }
+}
 
-  @media (max-width: 767.98px) {
-    &--xs,
-    &--sm,
-    &--search {
-      max-width: none;
+// Small laptop with the sidebar open: two tidy lines on a 12-column grid.
+@container (min-width: 760px) and (max-width: 1019.98px) {
+  .pvp-filters {
+    --pvp-h: 36px;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 0.6rem;
+    padding: 0.75rem 0.85rem;
+  }
+
+  .pvp-field {
+    grid-column: span 2;
+
+    &--search,
+    &--item,
+    &--date {
+      grid-column: span 3;
     }
+  }
+
+  .pvp-actions {
+    grid-column: span 4;
+  }
+
+  :host ::ng-deep .pvp-select--pp.ng-select .ng-dropdown-panel {
+    min-width: max(100%, 300px);
+  }
+}
+
+// Everything on one line. The other fields stay compact; Item takes all the spare width.
+@container (min-width: 1020px) {
+  .pvp-filters {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding: 1rem;
+  }
+
+  .pvp-field {
+    &--unit {
+      flex: 0 3 125px;
+      min-width: 90px;
+    }
+    &--business {
+      flex: 0 3 145px;
+      min-width: 110px;
+    }
+    &--search {
+      flex: 0 3 170px;
+      min-width: 130px;
+    }
+    &--pp {
+      flex: 0 3 170px;
+      min-width: 95px;
+    }
+    &--item {
+      flex: 1 1 250px;
+      min-width: 140px;
+    }
+    &--date {
+      flex: 0 0 132px;
+    }
+    &--status {
+      flex: 0 3 140px;
+      min-width: 110px;
+    }
+  }
+
+  // The PP and Item lists are wider than their boxes, so long names stay readable.
+  :host ::ng-deep .pvp-select--pp.ng-select .ng-dropdown-panel {
+    min-width: max(100%, 300px);
+  }
+
+  :host ::ng-deep .pvp-select--item.ng-select .ng-dropdown-panel {
+    min-width: max(100%, 420px);
+  }
+}
+
+// One line but tight: icon-only buttons and smaller fields leave more room for Item.
+@container (min-width: 1020px) and (max-width: 1239.98px) {
+  .pvp-filters {
+    --pvp-h: 36px;
+    gap: 0.4rem;
+    padding: 0.75rem;
+  }
+
+  .pvp-field {
+    &--unit {
+      min-width: 80px;
+    }
+    &--business {
+      min-width: 90px;
+    }
+    &--search {
+      min-width: 115px;
+    }
+    &--pp {
+      min-width: 85px;
+    }
+    &--item {
+      min-width: 120px;
+    }
+    &--status {
+      min-width: 95px;
+    }
+  }
+
+  .pvp-btn {
+    min-width: 0;
+    width: var(--pvp-h);
+    padding: 0;
+  }
+
+  .pvp-btn__text {
+    display: none;
   }
 }
 
@@ -56,15 +161,18 @@ $pvp-focus: #2563eb;
   font-weight: 600;
   color: #334155;
   margin-bottom: 0.35rem;
+  white-space: nowrap;
 }
 
 .form-control {
-  height: $pvp-control-h;
+  height: var(--pvp-h);
   border-radius: 9px;
   border-color: $pvp-border;
   font-size: 0.875rem;
   color: #0f172a;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 
   &:focus {
     border-color: $pvp-focus;
@@ -72,11 +180,42 @@ $pvp-focus: #2563eb;
   }
 }
 
+// Order Date From / To (shared app-date-time-input): match the page's ng-select
+// boxes (height, radius, border, font, blue focus ring). Scoped to this page only.
+:host ::ng-deep .pvp-date .dt-box {
+  height: var(--pvp-h);
+  min-height: var(--pvp-h);
+  padding: 0 0.35rem 0 0.6rem;
+  flex-wrap: nowrap;
+  border-radius: 9px;
+  border-color: $pvp-border;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: #0f172a;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:focus-within {
+    border-color: $pvp-focus;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+  }
+
+  &.dt-disabled {
+    border-color: $pvp-border;
+    background: #f8fafc;
+  }
+
+  .dt-segment:focus {
+    background-color: rgba(37, 99, 235, 0.12);
+    color: $pvp-focus;
+  }
+}
 
 :host ::ng-deep .pvp-select {
   &.ng-select .ng-select-container {
-    min-height: $pvp-control-h;
-    height: $pvp-control-h;
+    min-height: var(--pvp-h);
+    height: var(--pvp-h);
     border-radius: 9px;
     border-color: $pvp-border;
     font-size: 0.875rem;
@@ -94,7 +233,9 @@ $pvp-focus: #2563eb;
     border-color: $pvp-focus;
     border-radius: 9px;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   // Detach the panel slightly so it doesn't cover the ring.
@@ -124,7 +265,10 @@ $pvp-focus: #2563eb;
   // Faded placeholder while locked, same color as the other fields' placeholders
   // (Bootstrap's .form-control::placeholder); specific enough to beat the dark
   // placeholder rule above.
-  &.ng-select.ng-select-disabled .ng-select-container .ng-value-container .ng-placeholder {
+  &.ng-select.ng-select-disabled
+    .ng-select-container
+    .ng-value-container
+    .ng-placeholder {
     color: var(--bs-secondary-color);
   }
 
@@ -149,8 +293,8 @@ $pvp-focus: #2563eb;
       padding-right: 0.25rem;
 
       &::before {
-        content: '\f002'; // fa-search
-        font-family: 'Font Awesome 7 Free', 'Font Awesome 5 Free';
+        content: "\f002"; // fa-search
+        font-family: "Font Awesome 7 Free", "Font Awesome 5 Free";
         font-weight: 900;
         position: absolute;
         left: 0.8rem;
@@ -195,7 +339,9 @@ $pvp-focus: #2563eb;
     }
 
     // Typing: icon stays (highlighted), placeholder hides; text starts after the icon.
-    &.ng-select-single.ng-select-focused:not(.ng-select-disabled) .ng-select-container .ng-value-container {
+    &.ng-select-single.ng-select-focused:not(.ng-select-disabled)
+      .ng-select-container
+      .ng-value-container {
       &::before {
         color: $pvp-focus;
       }
@@ -208,7 +354,8 @@ $pvp-focus: #2563eb;
     .ng-clear-wrapper {
       width: 28px;
       flex: 0 0 28px;
-    }  }
+    }
+  }
 
   .ng-spinner-loader {
     border-color: rgba(37, 99, 235, 0.15);
@@ -244,6 +391,12 @@ $pvp-focus: #2563eb;
     white-space: nowrap;
   }
 
+  // Item names wrap in the list instead of being cut off.
+  &--item .pvp-option {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
   .pvp-option__match {
     padding: 0;
     background: transparent;
@@ -259,8 +412,7 @@ $pvp-focus: #2563eb;
 }
 
 .pvp-btn {
-  height: $pvp-control-h;
-  min-width: 112px;
+  height: var(--pvp-h);
   display: inline-flex;
   align-items: center;
   justify-content: center;

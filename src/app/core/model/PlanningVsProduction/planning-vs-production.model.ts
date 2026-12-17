@@ -43,6 +43,17 @@ export interface IPvpOrderRow {
   OrderQty: number;
   PlannedQty: number;
   ProducedQty: number;
+  /** Production plans made for this order; empty / null when not planned yet. */
+  OriginalPPInformation: IOriginalPPInformation[] | null;
+  /** Number of items in the order. Until the API sends it, the count shows only after the row is expanded. */
+  ItemCount?: number | null;
+}
+
+export interface IOriginalPPInformation {
+  /** Production plan id. */
+  ID: number;
+  /** Production Plan No. (PPNO). */
+  Code: string;
 }
 
 /**
@@ -73,6 +84,8 @@ export interface IPvpFilter {
   CustomerId: number;
   DeliveryOrderId: number;
   ItemId: number;
+  /** Id of the production plan picked by its PP no.; 0 / null = all. */
+  ProductionPlanId: number;
   FromDate: string;
   ToDate: string;
   Status: PvpStatus | null;
@@ -92,6 +105,14 @@ export interface IPvpDeliveryOrderScope extends Pick<
   Prefix?: string;
 }
 
+/** Unit / business plus typed text that scope the Production Plan (PP) search (null business = all). */
+export interface IPvpPlanScope extends Pick<
+  IPvpFilter,
+  'UnitId' | 'BusinessId'
+> {
+  Search?: string;
+}
+
 /** Unit selection plus typed text that scope the item search (Common/ItemList). */
 export interface IPvpItemScope {
   UnitId: number | null;
@@ -101,8 +122,8 @@ export interface IPvpItemScope {
 /**
  * GetOverview response, the project's paged shape (ServerQueryResponse):
  * - Data: the delivery orders on this page, aggregated (no items);
- * - Total: number of delivery orders matching the filter + search (the paging unit).
- * KPI totals come from GetOverviewTotals instead, so paging / search / sort don't touch them.
+ * - Total: number of delivery orders matching the filter (the paging unit).
+ * KPI totals come from GetOverviewTotals instead, so paging / sort don't touch them.
  */
 export type IPvpOverviewResponse = ServerQueryResponse<IPvpOrderRow>;
 
@@ -134,6 +155,8 @@ export interface IPvpTreeNode extends IPvpTotals {
   CustomerName?: string; // order rows only
   OrderId?: number; // order rows only: DeliveryOrderId, used to load its items
   ItemsLoaded?: boolean; // order rows only: Children hold the order's items (possibly none)
+  ItemCount?: number | null; // order rows only: number of items; null when not known yet
+  Plans?: IOriginalPPInformation[]; // order rows only: its production plans
   OrderDate?: string;
   Status?: PvpStatus;
   Children: IPvpTreeNode[];

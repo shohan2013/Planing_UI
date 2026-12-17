@@ -20,6 +20,7 @@ import {
   IPvpItemScope,
   IPvpOption,
   IPvpOrderRow,
+  IPvpPlanScope,
   IPvpTotals,
 } from 'src/app/core/model/PlanningVsProduction/planning-vs-production.model';
 import { EMPTY_PVP_TOTALS } from 'src/app/core/model/PlanningVsProduction/planning-vs-production.util';
@@ -39,20 +40,34 @@ const LIVE_DEBOUNCE_MS = 1000;
 
 /** Paging is by delivery order: page / pageSize count delivery orders. */
 function defaultPageQuery(pageSize = DEFAULT_PAGE_SIZE): ServerQueryRequest {
-  return { page: 1, pageSize, globalSearch: '', sortBy: null, sortOrder: null };
+  return { page: 1, pageSize, sortBy: null, sortOrder: null };
 }
 
-/** Filter defaults; the unit is always one from the list (the first), never "all units". */
+/** Local `yyyy-MM-dd` (toISOString would shift the day by the UTC offset). */
+function toIsoDate(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
+ * Filter defaults: the last month up to today. The unit is always one from the
+ * list (the first), never "all units".
+ */
 function defaultFilter(unitId: number | null = null): IPvpFilter {
-  const year = new Date().getFullYear();
+  const today = new Date();
+  const monthAgo = new Date(today);
+  monthAgo.setMonth(monthAgo.getMonth() - 1);
+  // 31 Mar - 1 month rolls over to 3 Mar; clamp to the last day of the previous month.
+  if (monthAgo.getDate() !== today.getDate()) monthAgo.setDate(0);
   return {
     UnitId: unitId,
     BusinessId: null,
     CustomerId: 0,
     DeliveryOrderId: 0,
     ItemId: 0,
-    FromDate: `${year}-01-01`,
-    ToDate: `${year}-12-31`,
+    ProductionPlanId: 0,
+    FromDate: toIsoDate(monthAgo),
+    ToDate: toIsoDate(today),
     Status: null,
   };
 }
@@ -78,21 +93,23 @@ export class PlanningVsProductionOverview implements OnInit {
   readonly businesses = signal<IBusiness[]>([]);
   readonly customers = signal<IPvpOption[]>([]);
   readonly deliveryOrders = signal<IPvpOption[]>([]);
+  readonly plans = signal<IPvpOption[]>([]);
   readonly items = signal<IPvpOption[]>([]);
   readonly businessesLoading = signal(false);
   readonly customersLoading = signal(false);
   readonly deliveryOrdersLoading = signal(false);
+  readonly plansLoading = signal(false);
   readonly itemsLoading = signal(false);
 
   /** Aggregated delivery orders on the current page (their items load on expand). */
   readonly rows = signal<IPvpOrderRow[]>([]);
   readonly loading = signal(false);
 
-  /** Server-side paging / search / sort, sent with every GetOverview call. */
+  /** Server-side paging / sort, sent with every GetOverview call. */
   readonly pageQuery = signal<ServerQueryRequest>(defaultPageQuery());
-  /** Delivery orders matching the filter + search (the paging unit). */
+  /** Delivery orders matching the filter (the paging unit). */
   readonly totalOrders = signal(0);
-  /** KPI totals for the whole filter (GetOverviewTotals); paging / search / sort don't touch them. */
+  /** KPI totals for the whole filter (GetOverviewTotals); paging / sort don't touch them. */
   readonly totals = signal<IPvpTotals>(EMPTY_PVP_TOTALS);
   readonly totalsLoading = signal(false);
 
@@ -110,6 +127,7 @@ export class PlanningVsProductionOverview implements OnInit {
   private businessesSub: Subscription | null = null;
   private customersSub: Subscription | null = null;
   private deliveryOrdersSub: Subscription | null = null;
+  private plansSub: Subscription | null = null;
   private itemsSub: Subscription | null = null;
 
   ngOnInit(): void {
@@ -183,7 +201,7 @@ export class PlanningVsProductionOverview implements OnInit {
 
   /**
    * KPI totals for the current filter. Called only when the filter changes (load, Apply,
-   * Reset, Refresh) or on a live update, never for page / page size / search / sort.
+   * Reset, Refresh) or on a live update, never for page / page size / sort.
    * `silent` (live update): no skeleton, no error toast, and changed cards glow.
    */
   loadTotals(silent = false): void {
@@ -212,7 +230,7 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Live update: re-fetch the current page (same filter, page, search, sort) and the KPI
+   * Live update: re-fetch the current page (same filter, page, sort) and the KPI
    * totals without the loading skeleton. The table updates the rows in place, keeps expanded
    * orders open and re-fetches their items; changed values flash and count up.
    */
@@ -258,7 +276,7 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Page / page size / search / sort changed in the table. Anything but a page change
+   * Page / page size / sort changed in the table. Anything but a page change
    * goes back to page 1, since the result set changed.
    */
   onPageQueryChange(change: Partial<ServerQueryRequest>): void {
@@ -268,10 +286,15 @@ export class PlanningVsProductionOverview implements OnInit {
       ...change,
       ...(pageOnly ? {} : { page: change.page ?? 1 }),
     }));
+    this.pageQuery.update((q) => ({
+      ...q,
+      ...change,
+      ...(pageOnly ? {} : { page: change.page ?? 1 }),
+    }));
     this.load();
   }
 
-  /** Every item row for the current filter + search + sort (all orders), for the Excel export. */
+  /** Every item row for the current filter + sort (all orders), for the Excel export. */
   readonly fetchAllRows = (): Observable<IPvpItemRow[]> =>
     this.service.GetOverviewExport(this.filter(), this.pageQuery());
 
@@ -282,7 +305,6 @@ export class PlanningVsProductionOverview implements OnInit {
     this.service.GetOverviewItems(
       deliveryOrderId,
       this.filter(),
-      this.pageQuery().globalSearch,
     );
 
   /**
@@ -344,8 +366,8 @@ export class PlanningVsProductionOverview implements OnInit {
   }
 
   /**
-   * Delivery orders are searched only by typed prefix once both unit and business
-   * are selected; customer is optional (0 = all customers). Without a prefix
+   * Delivery orders are searched only by typed prefix once a unit is selected;
+   * business and customer are optional (0 = all). Without a prefix
    * nothing is fetched.
    */
   loadDeliveryOrders(scope: IPvpDeliveryOrderScope): void {
@@ -370,6 +392,33 @@ export class PlanningVsProductionOverview implements OnInit {
         error: (err) => {
           this.deliveryOrders.set([]);
           this.toastr.error('Failed to load delivery orders.');
+        },
+      });
+  }
+
+  /**
+   * Production plans (PP) are searched by typed text within the selected unit; business is
+   * optional. Without a unit or text nothing is fetched. A newer search replaces one in flight.
+   */
+  loadPlans(scope: IPvpPlanScope): void {
+    this.plansSub?.unsubscribe();
+    if (!scope.UnitId || !scope.Search?.trim()) {
+      this.plans.set([]);
+      this.plansLoading.set(false);
+      return;
+    }
+    this.plansLoading.set(true);
+    this.plansSub = this.service
+      .GetProductionPlans(scope)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.plansLoading.set(false)),
+      )
+      .subscribe({
+        next: (list) => this.plans.set(list ?? []),
+        error: () => {
+          this.plans.set([]);
+          this.toastr.error('Failed to load production plans.');
         },
       });
   }
@@ -424,6 +473,7 @@ export class PlanningVsProductionOverview implements OnInit {
       BusinessId: null,
       CustomerId: null,
     });
+    this.loadPlans({ UnitId: unitId, BusinessId: null });
     this.loadItems({ UnitId: unitId, Prefix: '' });
     this.refresh();
   }

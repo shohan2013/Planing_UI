@@ -22,17 +22,29 @@ import {
   IPvpFilter,
   IPvpItemScope,
   IPvpOption,
+  IPvpPlanScope,
   PVP_STATUSES,
 } from 'src/app/core/model/PlanningVsProduction/planning-vs-production.model';
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 /** Wait this long after the last keystroke before asking the API. */
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** The API is only asked once the typed text starts with one of these (any letter case). */
+const DO_REQ_PREFIXES = ['do', 're'];
+const PP_PREFIXES = ['pp'];
+
+/** The trimmed text when it starts with an allowed prefix, otherwise '' (nothing is fetched). */
+function searchable(term: string | null | undefined, prefixes: string[]): string {
+  const text = term?.trim() ?? '';
+  return prefixes.some((p) => text.toLowerCase().startsWith(p)) ? text : '';
+}
 
 
 @Component({
   selector: 'app-pvp-filter-bar',
   standalone: true,
-  imports: [FormsModule, NgSelectModule],
+  imports: [FormsModule, NgSelectModule, DateTimeInput],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './pvp-filter-bar.html',
   styleUrl: './pvp-filter-bar.scss',
@@ -47,6 +59,8 @@ export class PvpFilterBar {
   readonly businessesLoading = input(false);
   readonly customersLoading = input(false);
   readonly deliveryOrdersLoading = input(false);
+  readonly plans = input<IPvpOption[]>([]);
+  readonly plansLoading = input(false);
   readonly items = input<IPvpOption[]>([]);
   readonly itemsLoading = input(false);
   readonly loading = input(false);
@@ -58,6 +72,8 @@ export class PvpFilterBar {
   readonly customerSearch = output<IPvpCustomerScope>();
   /** Unit / business / customer selection plus typed prefix that scopes the delivery order list. */
   readonly deliveryOrderScopeChange = output<IPvpDeliveryOrderScope>();
+  /** Unit / business plus typed text for the Production Plan (PP) search. */
+  readonly planScopeChange = output<IPvpPlanScope>();
   /** Unit plus typed prefix for the item search. */
   readonly itemScopeChange = output<IPvpItemScope>();
 
@@ -66,18 +82,25 @@ export class PvpFilterBar {
   readonly draft = signal<IPvpFilter>({} as IPvpFilter);
   /** Businesses are loaded from the API for the chosen unit only. */
   readonly canPickBusiness = computed(() => !!this.draft().UnitId);
-  /** Customers are only listed once a unit is chosen. */
-  readonly canPickCustomer = computed(() => !!this.draft().UnitId);
-  /** Delivery orders are only listed once both unit and business are chosen. */
-  readonly canPickDeliveryOrder = computed(
-    () => !!this.draft().UnitId && !!this.draft().BusinessId,
+  /**
+   * Customer filter is temporarily disabled (to be reworked later).
+   * Restore with: computed(() => !!this.draft().UnitId)
+   */
+  readonly customerFilterDisabled = true;
+  readonly canPickCustomer = computed(
+    () => !this.customerFilterDisabled && !!this.draft().UnitId,
   );
+  /** DO / Req are searchable once a unit is chosen; business is optional. */
+  readonly canPickDeliveryOrder = computed(() => !!this.draft().UnitId);
+  /** Production plans are searchable once a unit is chosen; business is optional. */
+  readonly canPickPlan = computed(() => !!this.draft().UnitId);
   /** Items are searched within the chosen unit only. */
   readonly canPickItem = computed(() => !!this.draft().UnitId);
 
   /** Typed text from the searchable dropdowns. */
   readonly customerTypeahead = new Subject<string>();
   readonly deliveryOrderTypeahead = new Subject<string>();
+  readonly planTypeahead = new Subject<string>();
   readonly itemTypeahead = new Subject<string>();
 
   /**
@@ -87,6 +110,7 @@ export class PvpFilterBar {
    */
   readonly selectedCustomer = signal<IPvpOption | null>(null);
   readonly selectedDeliveryOrder = signal<IPvpOption | null>(null);
+  readonly selectedPlan = signal<IPvpOption | null>(null);
   readonly selectedItem = signal<IPvpOption | null>(null);
   readonly compareById = (a: IPvpOption, b: IPvpOption): boolean => a?.Id === b?.Id;
 
@@ -100,6 +124,8 @@ export class PvpFilterBar {
           this.selectedCustomer.set(null);
         if (this.selectedDeliveryOrder()?.Id !== filter.DeliveryOrderId)
           this.selectedDeliveryOrder.set(null);
+        if (this.selectedPlan()?.Id !== filter.ProductionPlanId)
+          this.selectedPlan.set(null);
         if (this.selectedItem()?.Id !== filter.ItemId) this.selectedItem.set(null);
       });
     });
@@ -115,7 +141,11 @@ export class PvpFilterBar {
 
     this.deliveryOrderTypeahead
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed())
-      .subscribe((term) => this.emitDeliveryOrderScope(term ?? ''));
+      .subscribe((term) => this.emitDeliveryOrderScope(searchable(term, DO_REQ_PREFIXES)));
+
+    this.planTypeahead
+      .pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed())
+      .subscribe((term) => this.emitPlanScope(searchable(term, PP_PREFIXES)));
 
     this.itemTypeahead
       .pipe(debounceTime(SEARCH_DEBOUNCE_MS), takeUntilDestroyed())
@@ -127,7 +157,7 @@ export class PvpFilterBar {
   }
 
   onUnitChange(id: number | null): void {
-    // Business and customer lists are scoped to the unit, so their selections are cleared.
+    // Everything below belongs to the previous unit, so it is cleared.
     this.patch({
       UnitId: id ?? null,
       BusinessId: null,
@@ -138,6 +168,7 @@ export class PvpFilterBar {
     this.selectedDeliveryOrder.set(null);
     this.unitChange.emit(id ?? null);
     this.emitDeliveryOrderScope();
+    this.clearPlan();
     this.clearItem();
   }
 
@@ -145,6 +176,7 @@ export class PvpFilterBar {
     this.patch({ BusinessId: id ?? null, DeliveryOrderId: null });
     this.selectedDeliveryOrder.set(null);
     this.emitDeliveryOrderScope();
+    this.clearPlan();
   }
 
   onCustomerChange(option: IPvpOption | null): void {
@@ -159,9 +191,21 @@ export class PvpFilterBar {
     this.selectedDeliveryOrder.set(option ?? null);
   }
 
+  onPlanChange(option: IPvpOption | null): void {
+    this.patch({ ProductionPlanId: option?.Id ?? null });
+    this.selectedPlan.set(option ?? null);
+  }
+
   onItemChange(option: IPvpOption | null): void {
     this.patch({ ItemId: option?.Id ?? null });
     this.selectedItem.set(option ?? null);
+  }
+
+  /** Plans are scoped to unit and business, so changing either drops the selected plan and its old suggestions. */
+  private clearPlan(): void {
+    this.patch({ ProductionPlanId: null });
+    this.selectedPlan.set(null);
+    this.emitPlanScope();
   }
 
   /** The item search is scoped to the unit, so a unit change drops the selected item and its old suggestions. */
@@ -193,8 +237,17 @@ export class PvpFilterBar {
     this.deliveryOrderTypeahead.next('');
   }
 
+  onPlanClose(): void {
+    this.planTypeahead.next('');
+  }
+
   onItemClose(): void {
     this.itemTypeahead.next('');
+  }
+
+  private emitPlanScope(search = ''): void {
+    const { UnitId, BusinessId } = this.draft();
+    this.planScopeChange.emit({ UnitId, BusinessId, Search: search });
   }
 
   private emitItemScope(prefix = ''): void {
@@ -220,6 +273,28 @@ export class PvpFilterBar {
     return prefix && label?.toLowerCase().startsWith(prefix)
       ? prefix.length
       : 0;
+  }
+
+  /** Message under DO / Req when the list is empty: wrong start, or really no match. */
+  deliveryOrderEmptyText(term: string | null | undefined): string {
+    return searchable(term, DO_REQ_PREFIXES) ? 'No DO / Req match' : 'Start with DO or Re';
+  }
+
+  /** Message under PP when the list is empty: wrong start, or really no match. */
+  planEmptyText(term: string | null | undefined): string {
+    return searchable(term, PP_PREFIXES) ? 'No PP match' : 'Start with PP';
+  }
+
+  /** Splits a label around the first place the typed text occurs (PP matches anywhere), for highlighting. */
+  splitMatch(
+    label: string,
+    term: string | null | undefined,
+  ): { before: string; match: string; after: string } {
+    const text = term?.trim().toLowerCase() ?? '';
+    const at = text ? label.toLowerCase().indexOf(text) : -1;
+    if (at < 0) return { before: label, match: '', after: '' };
+    const end = at + text.length;
+    return { before: label.slice(0, at), match: label.slice(at, end), after: label.slice(end) };
   }
 
   onApply(): void {

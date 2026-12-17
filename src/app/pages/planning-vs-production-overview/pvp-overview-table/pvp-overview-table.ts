@@ -1,6 +1,6 @@
 import { CdkDrag, CdkDragDrop, CdkDragHandle, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { CdkScrollable } from '@angular/cdk/scrolling';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,10 +17,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { Observable, Subject, Subscription, debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
+  IOriginalPPInformation,
   IPvpColumn,
   IPvpItemRow,
   IPvpOrderRow,
@@ -55,6 +55,15 @@ interface IFlatRow {
   expanded: boolean;
 }
 
+/** Badge style per status. Keyed by value, so renaming a label never loses its colour. */
+const STATUS_CLASSES: Record<PvpStatus, string> = {
+  [PvpStatus.NotPlanned]: 'pvp-badge--not-planned',
+  [PvpStatus.PartiallyPlanned]: 'pvp-badge--partially-planned',
+  [PvpStatus.FullyPlanned]: 'pvp-badge--fully-planned',
+  [PvpStatus.InProduction]: 'pvp-badge--in-production',
+  [PvpStatus.Completed]: 'pvp-badge--completed',
+};
+
 const LIVE_LABELS: Record<PvpLiveStatus, string> = {
   connecting: 'Connecting…',
   live: 'Live',
@@ -69,11 +78,13 @@ const LIVE_TITLES: Record<PvpLiveStatus, string> = {
   offline: 'Live updates unavailable, retrying. Use Apply to reload the data.',
 };
 
-/** Wait this long after the last keystroke before searching on the server. */
-const SEARCH_DEBOUNCE_MS = 300;
+/** How long a row added by a live update keeps its "new" highlight (matches the CSS animation). */
+const NEW_ROW_MS = 6000;
+
+/** PP numbers shown on an order row before the rest are folded into "+N". */
+const MAX_PLANS_SHOWN = 2;
 
 const DEFAULT_COLUMNS: IPvpColumn[] = [
-  { Key: 'CustomerName', Title: 'Customer', Visible: true, Sortable: 'CustomerName' },
   { Key: 'OrderDate', Title: 'Order Date', Visible: true, Sortable: 'OrderDate' },
   { Key: 'PlanningProgress', Title: 'Planning Progress', Visible: true },
   { Key: 'ProductionProgress', Title: 'Production Progress', Visible: true },
@@ -95,7 +106,6 @@ const DEFAULT_COLUMNS: IPvpColumn[] = [
     CdkScrollable,
     DatePipe,
     DecimalPipe,
-    FormsModule,
     PaginationComponent,
     PvpCount,
     PvpFlash,
@@ -107,18 +117,18 @@ const DEFAULT_COLUMNS: IPvpColumn[] = [
 })
 export class PvpOverviewTable {
 
-  /** Aggregated delivery orders on the current page (already searched / sorted / paged by the API). */
+  /** Aggregated delivery orders on the current page (already sorted / paged by the API). */
   readonly rows = input<IPvpOrderRow[]>([]);
   readonly loading = input(false);
-  /** Delivery orders matching the filter + search: the paging total. */
+  /** Delivery orders matching the filter: the paging total. */
   readonly totalOrders = input(0);
   readonly pageQuery = input.required<ServerQueryRequest>();
-  /** Loads every item row for the current filter / search / sort (all orders), for the export. */
+  /** Loads every item row for the current filter / sort (all orders), for the export. */
   readonly fetchAllRows = input<(() => Observable<IPvpItemRow[]>) | null>(null);
   /** Loads the item rows of one delivery order, called the first time it is expanded. */
   readonly fetchOrderItems = input<((deliveryOrderId: number) => Observable<IPvpItemRow[]>) | null>(null);
   /**
-   * Bumped by the parent on every real reload (Apply / Reset / Refresh / page / search / sort):
+   * Bumped by the parent on every real reload (Apply / Reset / Refresh / page / sort):
    * clears loaded items and collapses all orders. Live updates change `rows` without bumping it,
    * so expanded orders stay open.
    */
@@ -129,17 +139,24 @@ export class PvpOverviewTable {
   /** True after a live update until the next real reload: changed cells flash and count up. */
   readonly liveFlash = signal(false);
 
+  /**
+   * Row keys (`o-{orderId}` / `i-{orderId}-{itemId}`) that a live update just added.
+   * They get the "new row" highlight and a NEW badge for NEW_ROW_MS, then return to normal.
+   */
+  readonly newKeys = signal<ReadonlySet<string>>(new Set());
+  private readonly newKeyTimers = new Set<ReturnType<typeof setTimeout>>();
+
   readonly liveLabel = computed(() => LIVE_LABELS[this.liveStatus()]);
   readonly liveTitle = computed(() => LIVE_TITLES[this.liveStatus()]);
 
-  /** Page, page size, search or sort changed: the parent re-queries the API. */
+  /** Page, page size or sort changed: the parent re-queries the API. */
   readonly pageQueryChange = output<Partial<ServerQueryRequest>>();
 
-  /** Text typed in "Search in results"; sent to the API after a pause. */
-  readonly searchText = signal('');
-  private readonly searchInput = new Subject<string>();
   readonly exporting = signal(false);
   readonly expanded = signal<Set<string>>(new Set());
+  /** Order rows (by key) showing every PP number instead of the first few. */
+  readonly allPlansShown = signal<ReadonlySet<string>>(new Set());
+  readonly maxPlansShown = MAX_PLANS_SHOWN;
   readonly columns = signal<IPvpColumn[]>(DEFAULT_COLUMNS.map((c) => ({ ...c })));
 
   readonly visibleColumns = computed(() => this.columns().filter((c) => c.Visible));
@@ -151,7 +168,7 @@ export class PvpOverviewTable {
   readonly itemsFailed = signal<ReadonlySet<number>>(new Set());
   private readonly itemSubs = new Map<number, Subscription>();
 
-  /** Rows arrive in the API order (search / sort / paging done there); the tree keeps that order. */
+  /** Rows arrive in the API order (sort / paging done there); the tree keeps that order. */
   readonly tree = computed(() => buildPvpTree(this.rows(), this.itemsByOrder()));
 
   /** Delivery orders on the current page (item counts are only known once expanded). */
@@ -216,20 +233,6 @@ export class PvpOverviewTable {
       this.destroyRef.onDestroy(() => observer.disconnect());
     });
 
-    // Keep the search box in sync when the parent resets the query (Reset button).
-    effect(() => {
-      const term = this.pageQuery().globalSearch ?? '';
-      untracked(() => {
-        if (term !== this.searchText().trim()) this.searchText.set(term);
-      });
-    });
-
-    this.searchInput
-      .pipe(debounceTime(SEARCH_DEBOUNCE_MS), distinctUntilChanged(), takeUntilDestroyed())
-      .subscribe((term) => {
-        if (term !== (this.pageQuery().globalSearch ?? '')) this.pageQueryChange.emit({ globalSearch: term });
-      });
-
     // Real reload from the parent: drop the old items and start with every order collapsed;
     // items are fetched only when the user expands an order (or uses Expand All). Values that
     // differ from the previous page are not "changes", so the live flash is switched off.
@@ -237,12 +240,33 @@ export class PvpOverviewTable {
       this.resetKey();
       untracked(() => {
         this.liveFlash.set(false);
+        this.clearNewKeys();
         this.clearItems();
         this.expanded.set(new Set());
       });
     });
 
-    this.destroyRef.onDestroy(() => this.clearItems());
+    this.destroyRef.onDestroy(() => {
+      this.clearItems();
+      this.clearNewKeys();
+    });
+  }
+
+  /** Highlights rows a live update added; each batch fades back to normal after NEW_ROW_MS. */
+  private markNew(keys: string[]): void {
+    if (!keys.length) return;
+    this.newKeys.update((s) => new Set([...s, ...keys]));
+    const timer = setTimeout(() => {
+      this.newKeyTimers.delete(timer);
+      this.newKeys.update((s) => new Set([...s].filter((k) => !keys.includes(k))));
+    }, NEW_ROW_MS);
+    this.newKeyTimers.add(timer);
+  }
+
+  private clearNewKeys(): void {
+    this.newKeyTimers.forEach((t) => clearTimeout(t));
+    this.newKeyTimers.clear();
+    this.newKeys.set(new Set());
   }
 
   /** Opens these orders and loads the items of any not loaded yet. */
@@ -274,7 +298,7 @@ export class PvpOverviewTable {
     this.itemSubs.set(orderId, sub);
   }
 
-  /** Cancels item requests in flight and forgets loaded items (new page / filter / search). */
+  /** Cancels item requests in flight and forgets loaded items (new page / filter). */
   private clearItems(): void {
     this.itemSubs.forEach((sub) => sub.unsubscribe());
     this.itemSubs.clear();
@@ -291,6 +315,10 @@ export class PvpOverviewTable {
    */
   applyLiveUpdate(rows: IPvpOrderRow[]): void {
     this.liveFlash.set(true);
+    // Called before the parent sets the new rows, so rows() is still the previous page.
+    const before = new Set(this.rows().map((r) => r.DeliveryOrderId));
+    this.markNew(rows.filter((r) => !before.has(r.DeliveryOrderId)).map((r) => `o-${r.DeliveryOrderId}`));
+
     const open = this.expanded();
     const keep = new Set(rows.map((r) => r.DeliveryOrderId).filter((id) => open.has(`o-${id}`)));
 
@@ -321,7 +349,12 @@ export class PvpOverviewTable {
         }),
       )
       .subscribe({
-        next: (items) => this.itemsByOrder.update((m) => new Map(m).set(orderId, items)),
+        next: (items) => {
+          // Items that weren't under this order before the live update are new.
+          const before = new Set((this.itemsByOrder().get(orderId) ?? []).map((i) => i.ItemId));
+          this.markNew(items.filter((i) => !before.has(i.ItemId)).map((i) => `i-${orderId}-${i.ItemId}`));
+          this.itemsByOrder.update((m) => new Map(m).set(orderId, items));
+        },
         // Keep showing the previous items; the next live update tries again.
         error: () => undefined,
       });
@@ -354,10 +387,16 @@ export class PvpOverviewTable {
     if (bar && el && Math.abs(el.scrollLeft - bar.scrollLeft) > 1) el.scrollLeft = bar.scrollLeft;
   }
 
-  /** Typing searches on the server after a pause. */
-  onSearch(value: string): void {
-    this.searchText.set(value);
-    this.searchInput.next(value.trim());
+  /** PP numbers to show on an order row: the first few, or all once "+N" was clicked. */
+  shownPlans(node: IPvpTreeNode): IOriginalPPInformation[] {
+    const plans = node.Plans ?? [];
+    return this.allPlansShown().has(node.Key) ? plans : plans.slice(0, MAX_PLANS_SHOWN);
+  }
+
+  /** "+N" / "Less" on an order row; doesn't expand the row itself. */
+  togglePlans(node: IPvpTreeNode, event: Event): void {
+    event.stopPropagation();
+    this.allPlansShown.update((s) => (s.has(node.Key) ? without(s, node.Key) : new Set(s).add(node.Key)));
   }
 
   toggle(row: IFlatRow): void {
@@ -424,13 +463,13 @@ export class PvpOverviewTable {
     return pvpStatusLabel(status);
   }
 
-  /** Badge modifier from the name, e.g. 'pvp-badge--in-production'. */
+  /** Badge modifier of a status, e.g. 'pvp-badge--in-production'. */
   statusClass(status: PvpStatus | undefined): string {
-    return 'pvp-badge--' + pvpStatusLabel(status).toLowerCase().replace(/\s+/g, '-');
+    return STATUS_CLASSES[status] ?? '';
   }
 
   /**
-   * Exports every row for the current filter / search / sort (all pages, fetched from the
+   * Exports every row for the current filter / sort (all pages, fetched from the
    * API) with the visible columns, as an Excel-friendly CSV.
    */
   exportExcel(): void {
@@ -452,8 +491,8 @@ export class PvpOverviewTable {
   private downloadCsv(rows: IPvpItemRow[]): void {
     const header = ['Delivery Order', 'Item Code', 'Item Name'];
     const pick: [string, string, (r: IPvpItemRow) => string | number][] = [
-      ['CustomerName', 'Customer', (r) => r.CustomerName],
-      ['OrderDate', 'Order Date', (r) => r.OrderDate],
+      // Date only, same format as the table (the API value carries a time part).
+      ['OrderDate', 'Order Date', (r) => (r.OrderDate ? formatDate(r.OrderDate, 'dd MMM yyyy', 'en-US') : '')],
       ['PlanningProgress', 'Planning %', (r) => (r.OrderQty ? ((r.PlannedQty / r.OrderQty) * 100).toFixed(1) : 0)],
       ['ProductionProgress', 'Production %', (r) => (r.OrderQty ? ((r.ProducedQty / r.OrderQty) * 100).toFixed(1) : 0)],
       ['OrderQty', 'Order Qty', (r) => r.OrderQty],
