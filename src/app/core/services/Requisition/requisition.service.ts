@@ -22,7 +22,8 @@ import {
 } from 'src/app/core/model/Requisition/RequisitionEdit';
 import { IApiResponse } from 'src/app/core/model/Response/ApiResponse';
 import { IItem } from '../../model/Common/Items/Item';
-// import { IACRLBulkFilters } from '../../model/Requisition/ACRLBulkFilters';
+import { ISalesNStock } from '../../model/Requisition/SalesNStock';
+import { IRequisitionItemMetrics } from '../../model/Requisition/RequisitionItemMetrics';
 
 @Injectable({
   providedIn: 'root'
@@ -32,24 +33,26 @@ export class RequisitionService {
   constructor(private http: HttpClient) {}
 
 
-    GetItemList(unitId: number, searchText: string, businessId: number, fromDate: string, toDate: string, productTypeId: number, reqId: number | null = null): Observable<IItem[]> {
-    return this.http.get<IItem[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}`,
-      {
-        params: {
-          unitId,
-          searchText,
-          businessId,
-          fromDate,
-          toDate,
-          productTypeId,
-          ...(reqId == null ? {} : { reqId }),
-        },
-      },
-    );
-  }
+GetItemList(unitId: number, searchText: string, businessId: number): Observable<IItem[]> {
+  return this.http.get<IItem[]>(
+    `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}`,
+    { params: { unitId, searchText, businessId } },
+  );
+}
 
+GetSalesStockAssessment(itemIds: number[], unitId: number, businessId: number, fromDate: string, toDate: string): Observable<ISalesNStock[]> {
+  return this.http.post<ISalesNStock[]>(
+    `${environment.API_URL}${GlobalConstant.API_END_POINTS.SalesStockAssessment}`,
+    { itemIds, unitId, businessId, fromDate, toDate },
+  );
+}
 
+GetItemMetrics(itemIds: number[], unitId: number, businessId: number, fromDate: string, toDate: string, reqId: number | null = null): Observable<IRequisitionItemMetrics[]> {
+  return this.http.post<IRequisitionItemMetrics[]>(
+    `${environment.API_URL}${GlobalConstant.API_END_POINTS.RequisitionItemMetrics}`,
+    { itemIds, unitId, businessId, fromDate, toDate, reqId },
+  );
+}
 
 
 

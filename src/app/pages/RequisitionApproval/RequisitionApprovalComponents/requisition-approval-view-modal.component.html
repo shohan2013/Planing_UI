@@ -103,7 +103,7 @@
                 <td class="number-column">
                   @if (line.RemainingQuantity != null) {
                     <span [ngStyle]="requisitionRemainingBadgeStyle(line.RemainingQuantity)">
-                      {{ line.RemainingQuantity < 0 ? -line.RemainingQuantity : line.RemainingQuantity }}
+                      {{ (requisitionRemainingDisplayValue(line.RemainingQuantity) | number:'1.0-4') ?? '–' }}
                     </span>
                   } @else {
                     –

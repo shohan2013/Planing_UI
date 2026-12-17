@@ -37,6 +37,9 @@ export const GlobalConstant = {
     updateRequisition: 'Requisition/update', // edit header
     deleteRequisition: 'Requisition/Delete',
 
+    SalesStockAssessment: 'Requisition/SalesStockAssessment',
+    RequisitionItemMetrics: 'Requisition/ItemMetrics',
+
     //Edit Lines
     addRequisitionLines: 'Requisition/AddLines',
     updateRequisitionLine: 'Requisition/UpdateLine',
@@ -88,7 +91,6 @@ export const GlobalConstant = {
     LatestStockQty: 'Common/LatestStockQty',
     StockQuantity: 'Common/StockQty',
     SalesQuantity: 'Common/GetSalesQty',
-    RequisitionItemNames: 'Common/RequisitionItemNames',
     UOM: 'Common/UOMList',
     PlannerUoM: 'Common/PlannerUoM',
     DocumentStatus: 'Common/DocumentStatusList',

@@ -150,9 +150,7 @@
                     "
                   >
                     {{
-                      line.RemainingQuantity < 0
-                        ? -line.RemainingQuantity
-                        : line.RemainingQuantity
+                      (requisitionRemainingDisplayValue(line.RemainingQuantity) | number:'1.0-4') ?? '–'
                     }}
                   </span>
                 } @else {
@@ -247,18 +245,8 @@
         >
         <span class="text-muted" aria-hidden="true">|</span>
         <span>
-          <strong
-            [style.color]="
-              remaining === null || remaining === 0
-                ? null
-                : remaining < 0.5
-                  ? '#047857'
-                  : '#856404'
-            "
-          >
-            {{
-              remaining === null ? "–" : remaining < 0 ? -remaining : remaining
-            }}
+          <strong [ngStyle]="requisitionRemainingBadgeStyle(remaining)">
+            {{ (requisitionRemainingDisplayValue(remaining) | number:'1.0-4') ?? '–' }}
           </strong>
           Production Remaining (Packing Stock)
         </span>

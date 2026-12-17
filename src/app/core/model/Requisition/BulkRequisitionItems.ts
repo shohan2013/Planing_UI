@@ -1,4 +1,4 @@
-export interface IBulkRequisitionItemsRequest {
+export interface IBulkRequisitionItemsRequest { // filters
   UnitID: number;
   BusinessID: number;
   FromDate: string;
@@ -10,17 +10,12 @@ export interface IBulkRequisitionItemsRequest {
   ExcludeReqId: number;
 }
 
+
 export interface IBulkRequisitionItem {
   ItemID: number;
   ItemName: string;
-  UOMID: number;
-  StockQuantity: number;
-  SalesQuantity: number;
-  Count: number | null;
-  TotalRequestedQuantity: number | null;
-  TotalRemainingQuantity: number | null;
+
   SizeId: number | null;
   Size: string | null;
 
-  CountedRequisitions: Record<string, string>;
 }

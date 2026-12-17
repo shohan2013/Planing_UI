@@ -22,8 +22,7 @@ import { RequisitionService } from 'src/app/core/services/Requisition/requisitio
 // import { PriorityInputComponent } from 'src/app/shared/priority-input/priority-input.component';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
 
-import { requisitionRemainingBadgeStyle, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
-
+import { requisitionRemainingBadgeStyle, requisitionRemainingDisplayValue, requisitionTotalRemainingBadgeStyle, requisitionTotalRemainingDisplayValue } from 'src/app/shared/utils/requisition-quantity-badge.styles';
 
 type LineDraft = {
   quantity: number | null;
@@ -37,8 +36,9 @@ type BulkRow = {
   name: string;
   sizeId: number | null;
   size: string | null;
-  stock: number;
-  sales: number;
+  stock: number | null;
+  sales: number | null;
+  producedQuantity: number | null;
   count: number | null;
   countedRequisitions: Record<string, string>;
   totalRequestedQuantity: number | null;
@@ -85,6 +85,9 @@ export class RequisitionEditModalComponent implements OnInit {
 
       readonly requisitionRemainingBadgeStyle = requisitionRemainingBadgeStyle;
       readonly requisitionTotalRemainingBadgeStyle = requisitionTotalRemainingBadgeStyle;
+      readonly requisitionRemainingDisplayValue = requisitionRemainingDisplayValue;
+      readonly requisitionTotalRemainingDisplayValue = requisitionTotalRemainingDisplayValue;
+      
 
   readonly PermissionAction = PermissionAction;
   readonly lines = signal<IViewRequisitionLine[]>([]);
@@ -146,6 +149,11 @@ export class RequisitionEditModalComponent implements OnInit {
   readonly itemSearchCompleted = signal(false);
   readonly itemSearchHasResults = signal(true);
   readonly itemSearchFailed = signal(false);
+  producedQuantity: number | null = null;
+  readonly loadingItemMetrics = signal(false);
+  readonly itemAssessmentFailed = signal(false);
+  readonly itemMetricsFailed = signal(false);
+  private itemAssessmentSubscription?: Subscription;
   private itemSubscription?: Subscription;
   appliedBulkFilters = { ProductTypeId: 0, SizeId: 0, SubCategoryId: 0, GradeId: 0 };
   bulkProductTypeId = 0;
@@ -173,6 +181,12 @@ export class RequisitionEditModalComponent implements OnInit {
   private bulkRef?: NgbModalRef;
   private bulkOptionsSubscription?: Subscription;
   private bulkSubscription?: Subscription;
+  private bulkAssessmentSubscription?: Subscription;
+  private bulkMetricsSubscription?: Subscription;
+  readonly bulkAssessmentLoading = signal(false);
+  readonly bulkMetricsLoading = signal(false);
+  readonly bulkAssessmentFailed = signal(false);
+  readonly bulkMetricsFailed = signal(false);
   private subCategorySubscription?: Subscription;
   private readonly bulkSearchChanges = new Subject<void>();
   private bulkSearchPending = false;
@@ -264,7 +278,7 @@ export class RequisitionEditModalComponent implements OnInit {
   }
 
   get canAddSingle(): boolean {
-    return this.canAdd && !this.loadingItem() && !!this.selectedItem &&
+    return this.canAdd && !this.loadingItem() && !this.loadingItemMetrics() && !this.itemMetricsFailed() && this.stock !== null && this.sales !== null && !!this.selectedItem &&
       this.productTypeId > 0 && this.validUom(this.uomId) &&
       this.validQuantity(this.quantity, true) && this.validPriority(this.priority) &&
       !this.savedLine(this.selectedItem.Id, this.productTypeId);
@@ -279,7 +293,7 @@ export class RequisitionEditModalComponent implements OnInit {
     const selected = this.bulkSelection;
       return this.canAdd && this.bulkViewed() && this.appliedBulkFilters.ProductTypeId > 0 && !this.loadingBulk() && !this.bulkError() && selected.length > 0 &&
       selected.every(draft =>
-        this.validQuantity(draft.quantity, true) && this.validUom(draft.uomId) && this.validPriority(draft.priority) &&
+        draft.row.stock !== null && draft.row.sales !== null && this.validQuantity(draft.quantity, true) && this.validUom(draft.uomId) && this.validPriority(draft.priority) &&
         !this.savedLine(draft.row.itemId, this.appliedBulkFilters.ProductTypeId));
   }
 
@@ -504,7 +518,7 @@ export class RequisitionEditModalComponent implements OnInit {
           return of([]);
         }
         this.isItemSearching.set(true);
-        return this.requisitionService.GetItemList( this.header.UnitId, text, this.header.BusinessId, this.fromDate, this.toDate, this.productTypeId, this.header.ReqID,)
+        return this.requisitionService.GetItemList(this.header.UnitId, text, this.header.BusinessId)
         .pipe(
           tap(items => {
             this.itemSearchCompleted.set(true);
@@ -526,7 +540,7 @@ export class RequisitionEditModalComponent implements OnInit {
   itemFormatter = (item: IItem | string): string =>
     typeof item === 'string'
       ? item
-      : `${item?.Name ?? ''}${item?.Size ? ` — Size: ${item.Size}` : ''}`;
+      : (item?.Name ?? '');
 
   scrollActiveItem(): void {
     setTimeout(() => {
@@ -542,6 +556,15 @@ export class RequisitionEditModalComponent implements OnInit {
 
   onItemTextChange(value: IItem | string): void {
     this.itemSearch = value;
+    if (typeof value === 'string' || value == null) {
+      this.selectedItem = null;
+      this.itemAssessmentSubscription?.unsubscribe();
+      this.itemSubscription?.unsubscribe();
+      this.itemAssessmentFailed.set(false);
+      this.itemMetricsFailed.set(false);
+      this.stock = this.sales = null;
+      this.resetItemMetrics();
+    }
   }
 
   onItemSelect(event: NgbTypeaheadSelectItemEvent): void {
@@ -549,7 +572,8 @@ export class RequisitionEditModalComponent implements OnInit {
     const item = event.item as IItem;
     this.selectedItem = item;
     this.itemSearch = item;
-    this.loadItemMetrics(item);
+    this.loadItemAssessment();
+    this.loadItemMetrics();
   }
 
   onProductTypeChange(productTypeId: number): void {
@@ -557,43 +581,75 @@ export class RequisitionEditModalComponent implements OnInit {
     this.loadItemMetrics();
   }
 
-  private clearItemMetrics(): void {
-    this.itemSubscription?.unsubscribe();
-    this.itemSubscription = undefined;
-    this.loadingItem.set(false);
-    this.stock = this.sales = this.count = null;
+  private resetItemMetrics(): void {
+    this.count = this.totalRequestedQuantity = this.totalRemainingQuantity = this.remainingQuantity = this.producedQuantity = null;
     this.countedRequisitions = {};
-    this.totalRequestedQuantity = this.totalRemainingQuantity = this.remainingQuantity = null;
   }
 
-  private loadItemMetrics(searchResult?: IItem): void {
-    this.clearItemMetrics();
+  loadItemAssessment(): void {
+    this.itemAssessmentSubscription?.unsubscribe();
+    this.itemAssessmentFailed.set(false);
+    this.stock = this.sales = null;
     const item = this.selectedItem;
-    if (!item || !this.productTypeId || !this.fromDate || !this.toDate) return;
-
-    const { UnitId, BusinessId, ReqID } = this.header;
+    if (!item || !this.productTypeId || !this.canAdd) return;
+    const itemIds = [item.Id];
+    const { UnitId, BusinessId } = this.header;
     this.loadingItem.set(true);
-    this.itemSubscription = forkJoin({
-      stock: this.commonService.GetLatestStockQty(this.toDate, UnitId, BusinessId, null, item.Id),
-      metrics: searchResult
-        ? of([searchResult])
-        : this.requisitionService.GetItemList(UnitId, String(item.Id), BusinessId, this.fromDate, this.toDate, this.productTypeId, ReqID),
-    }).pipe(
+    this.itemAssessmentSubscription = this.requisitionService.GetSalesStockAssessment(
+      itemIds, UnitId, BusinessId, this.fromDate, this.toDate,
+    ).pipe(
       takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.loadingItem.set(false)),
+      finalize(() => { this.loadingItem.set(false); }),
     ).subscribe({
-      next: ({ stock, metrics }) => {
-        const result = metrics.find(row => Number(row.Id) === Number(item.Id));
-        this.stock = Number(stock);
-        this.sales = result?.SalesQuantity ?? 0;
-        this.count = result?.Count ?? null;
-        this.countedRequisitions = result?.CountedRequisitions ?? {};
-        this.totalRequestedQuantity = result?.TotalRequestedQuantity ?? null;
-        this.totalRemainingQuantity = result?.TotalRemainingQuantity ?? null;
-        this.remainingQuantity = result?.RemainingQuantity ?? null;
+      next: items => {
+        const result = items.find(row => row.ItemId === item.Id);
+        if (!result) {
+          this.itemAssessmentFailed.set(true);
+          this.toastr.error('No sales and stock returned for this item.');
+          return;
+        }
+        this.stock = result.StockQuantity;
+        this.sales = result.SalesQuantity;
       },
-      error: error => {
-        this.toastr.error(this.errorMessage(error, 'Unable to load item quantities and metrics.'));
+      error: () => {
+        this.itemAssessmentFailed.set(true);
+        this.toastr.error('Unable to load sales and stock.');
+      },
+    });
+  }
+
+  loadItemMetrics(): void {
+    this.itemSubscription?.unsubscribe();
+    this.itemMetricsFailed.set(false);
+    this.resetItemMetrics();
+    const item = this.selectedItem;
+    if (!item || !this.productTypeId || !this.canAdd) return;
+    const itemIds = [item.Id];
+    const { UnitId, BusinessId, ReqID } = this.header;
+    this.loadingItemMetrics.set(true);
+    this.itemSubscription = this.requisitionService.GetItemMetrics(
+      itemIds, UnitId, BusinessId, this.fromDate, this.toDate, ReqID,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { this.loadingItemMetrics.set(false); }),
+    ).subscribe({
+      next: items => {
+        const result = items.find(row => row.ItemId === item.Id);
+        if (!result) {
+          this.itemMetricsFailed.set(true);
+          this.toastr.error('No requisition metrics returned for this item.');
+          return;
+        }
+        this.count = result.Count;
+        this.countedRequisitions = result.CountedRequisitions;
+        this.totalRequestedQuantity = result.TotalRequestedQuantity;
+        this.totalRemainingQuantity = result.TotalRemainingQuantity;
+        this.remainingQuantity = result.RemainingQuantity;
+        this.producedQuantity = result.ProducedQuantity;
+      },
+      error: () => {
+        this.itemMetricsFailed.set(true);
+        this.toastr.error('Unable to load requisition metrics.');
       },
     });
   }
@@ -662,10 +718,14 @@ export class RequisitionEditModalComponent implements OnInit {
   }
 
   private cleanupBulk(): void {
-    if (this.bulkSearchPending) {
+    if (this.bulkSearchPending || this.loadingBulk() || this.bulkAssessmentLoading() || this.bulkMetricsLoading()) {
       this.bulkNeedsReload = true;
       this.loadingBulk.set(false);
     }
+    ++this.bulkRequestId;
+    this.bulkSubscription?.unsubscribe();
+    this.loadingBulk.set(false);
+    this.cancelBulkDetails();
     this.bulkRef = undefined;
     this.bulkSearchPending = false;
   }
@@ -703,6 +763,8 @@ export class RequisitionEditModalComponent implements OnInit {
   private queueBulkPage(): void {
     if (!this.bulkRef || !this.bulkViewed() || this.bulkProductTypeId <= 0) return;
     ++this.bulkRequestId;
+    this.bulkSubscription?.unsubscribe();
+    this.cancelBulkDetails();
     this.bulkSearchPending = true;
     this.bulkError.set('');
     this.loadingBulk.set(true);
@@ -780,26 +842,127 @@ export class RequisitionEditModalComponent implements OnInit {
     ).subscribe({
       next: response => {
         if (requestId !== this.bulkRequestId) return;
-        const rows = response.Data.map(item => ({
-          itemId: Number(item.ItemID), name: item.ItemName, stock: item.StockQuantity,
-          sizeId: item.SizeId ?? null, size: item.Size ?? null,
-          sales: item.SalesQuantity, count: item.Count,
-          countedRequisitions: item.CountedRequisitions ?? {},
-          totalRequestedQuantity: item.TotalRequestedQuantity,
-          totalRemainingQuantity: item.TotalRemainingQuantity,
-        }));
+        const rows = response.Data.map((item): BulkRow => {
+          const itemId = Number(item.ItemID);
+          const cached = this.bulkDrafts.get(itemId)?.row;
+          return {
+            itemId, name: item.ItemName, sizeId: item.SizeId ?? null, size: item.Size ?? null,
+            stock: cached?.stock ?? null, sales: cached?.sales ?? null,
+            count: cached?.count ?? null, countedRequisitions: cached?.countedRequisitions ?? {},
+            totalRequestedQuantity: cached?.totalRequestedQuantity ?? null,
+            totalRemainingQuantity: cached?.totalRemainingQuantity ?? null,
+            producedQuantity: cached?.producedQuantity ?? null,
+          };
+        });
         for (const row of rows) {
           const draft = this.bulkDrafts.get(row.itemId);
           if (draft) draft.row = row;
         }
         this.bulkRows.set(rows);
         this.bulkTotal.set(response.Total);
+        this.loadingBulk.set(false);
+        this.loadBulkAssessment();
+        this.loadBulkMetrics();
       },
       error: error => {
         if (requestId !== this.bulkRequestId) return;
         this.bulkRows.set([]);
         this.bulkTotal.set(0);
         this.bulkError.set(this.errorMessage(error, 'Unable to load bulk items.'));
+      },
+    });
+  }
+
+  private cancelBulkDetails(): void {
+    this.bulkAssessmentSubscription?.unsubscribe();
+    this.bulkMetricsSubscription?.unsubscribe();
+    this.bulkAssessmentLoading.set(false);
+    this.bulkMetricsLoading.set(false);
+    this.bulkAssessmentFailed.set(false);
+    this.bulkMetricsFailed.set(false);
+  }
+
+  private patchBulkDetails(getDetails: (itemId: number) => Partial<BulkRow> | undefined): void {
+    this.bulkRows.update(rows => rows.map(row => {
+      const details = getDetails(row.itemId);
+      if (!details) return row;
+      const updated = { ...row, ...details };
+      const draft = this.bulkDrafts.get(row.itemId);
+      if (draft) this.bulkDrafts.set(row.itemId, { ...draft, row: updated });
+      return updated;
+    }));
+  }
+
+  loadBulkAssessment(): void {
+    this.bulkAssessmentSubscription?.unsubscribe();
+    this.bulkAssessmentFailed.set(false);
+    const itemIds = this.bulkRows().map(row => row.itemId);
+    if (!this.bulkRef || !itemIds.length || this.loadingBulk() || this.bulkError()) return;
+    const requestId = this.bulkRequestId;
+    const { UnitId, BusinessId } = this.header;
+    this.bulkAssessmentLoading.set(true);
+    this.bulkAssessmentSubscription = this.requisitionService.GetSalesStockAssessment(
+      itemIds, UnitId, BusinessId, this.fromDate, this.toDate,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { if (requestId === this.bulkRequestId) this.bulkAssessmentLoading.set(false); }),
+    ).subscribe({
+      next: items => {
+        if (requestId !== this.bulkRequestId) return;
+        const byId = new Map(items.map(row => [row.ItemId, row]));
+        this.patchBulkDetails(itemId => {
+          const result = byId.get(itemId);
+          return result ? { stock: result.StockQuantity, sales: result.SalesQuantity } : undefined;
+        });
+        if (itemIds.some(itemId => !byId.has(itemId))) {
+          this.bulkAssessmentFailed.set(true);
+          this.toastr.error('Some bulk items did not return sales and stock.');
+        }
+      },
+      error: () => {
+        if (requestId !== this.bulkRequestId) return;
+        this.bulkAssessmentFailed.set(true);
+        this.toastr.error('Unable to load sales and stock for bulk items.');
+      },
+    });
+  }
+
+  loadBulkMetrics(): void {
+    this.bulkMetricsSubscription?.unsubscribe();
+    this.bulkMetricsFailed.set(false);
+    const itemIds = this.bulkRows().map(row => row.itemId);
+    if (!this.bulkRef || !itemIds.length || this.loadingBulk() || this.bulkError()) return;
+    const requestId = this.bulkRequestId;
+    const { UnitId, BusinessId, ReqID } = this.header;
+    this.bulkMetricsLoading.set(true);
+    this.bulkMetricsSubscription = this.requisitionService.GetItemMetrics(
+      itemIds, UnitId, BusinessId, this.fromDate, this.toDate, ReqID,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => { if (requestId === this.bulkRequestId) this.bulkMetricsLoading.set(false); }),
+    ).subscribe({
+      next: items => {
+        if (requestId !== this.bulkRequestId) return;
+        const byId = new Map(items.map(row => [row.ItemId, row]));
+        this.patchBulkDetails(itemId => {
+          const result = byId.get(itemId);
+          return result ? {
+            count: result.Count,
+            countedRequisitions: result.CountedRequisitions,
+            totalRequestedQuantity: result.TotalRequestedQuantity,
+            totalRemainingQuantity: result.TotalRemainingQuantity,
+            producedQuantity: result.ProducedQuantity,
+          } : undefined;
+        });
+        if (itemIds.some(itemId => !byId.has(itemId))) {
+          this.bulkMetricsFailed.set(true);
+          this.toastr.error('Some bulk items did not return requisition metrics.');
+        }
+      },
+      error: () => {
+        if (requestId !== this.bulkRequestId) return;
+        this.bulkMetricsFailed.set(true);
+        this.toastr.error('Unable to load requisition metrics for bulk items.');
       },
     });
   }

@@ -8,9 +8,7 @@
         <img src="assets/icons/edit.svg" width="16" height="16" alt="" />
         Edit Requisition:
       }
-      <span class="ms-2 text-success fw-bold">
-        {{ header.RequisitionNumber }}
-      </span>
+      <span class="ms-2 text-success fw-bold">{{ header.RequisitionNumber }}</span>
     </h5>
   </div>
   <button type="button" class="btn-close" aria-label="Close" [disabled]="saving()" (click)="close()"></button>
@@ -53,11 +51,11 @@
         <div class="col-12">
           <textarea class="form-control" rows="2" maxlength="500" placeholder="Enter remarks..." aria-label="Header remarks" [(ngModel)]="headerRemarks" [readonly]="!isOpen || saving()"></textarea>
           <div class="d-flex justify-content-end mt-2">
-          @if (isOpen && !isRequestMode) {
-            <button *menuPermission="PermissionAction.Update" type="button" class="btn btn-success" [disabled]="!canSaveHeader" (click)="saveHeaderRemarks()">
-              <i class="fa-solid fa-fw fa-check" aria-hidden="true"></i> Update
-            </button>
-          }
+            @if (isOpen && !isRequestMode) {
+              <button *menuPermission="PermissionAction.Update" type="button" class="btn btn-success" [disabled]="!canSaveHeader" (click)="saveHeaderRemarks()">
+                <i class="fa-solid fa-fw fa-check" aria-hidden="true"></i> Update
+              </button>
+            }
           </div>
         </div>
       </div>
@@ -84,12 +82,35 @@
                 <th>UOM</th>
                 <th style="width: 110px;">QUANTITY</th>
                 <th>STOCK QUANTITY</th>
-                <th>SALES QUANTITY</th>
-                <th>REMAINING QUANTITY</th>
+                <th>
+                  SALES QUANTITY
+                  @if (loadingItem()) {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading sales and stock"></span>
+                  } @else if (itemAssessmentFailed()) {
+                    <button type="button" class="btn btn-link btn-sm p-0" (click)="loadItemAssessment()">Retry sales &amp; stock</button>
+                  }
+                </th>
+                <!-- <th>
+                  REMAINING QUANTITY
+                  @if (loadingItemMetrics()) {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading requisition metrics"></span>
+                  } @else if (itemMetricsFailed()) {
+                    <button type="button" class="btn btn-link btn-sm p-0" (click)="loadItemMetrics()">Retry metrics</button>
+                  }
+                </th> -->
                 <th style="width: 105px;">PRIORITY</th>
-                <th class="text-center">COUNT</th>
-                <th>TOTAL QUANTITY</th>
-                <th>TOTAL REMAINING QUANTITY</th>
+                <!-- <th class="text-center">COUNT</th> -->
+                <th class="text-center">
+                  COUNT
+                  @if (loadingItemMetrics()) {
+                    <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading requisition metrics"></span>
+                  } @else if (itemMetricsFailed()) {
+                    <button type="button" class="btn btn-link btn-sm p-0" (click)="loadItemMetrics()">Retry metrics</button>
+                  }
+                </th>
+                <th>Total Quantity</th>
+                <th>Production Quantity</th>
+                <th>Total Pending Quantity</th>
                 <th>REMARKS</th>
                 <th>ADD</th>
               </tr>
@@ -145,9 +166,10 @@
                 </td>
                 <td>{{ stock ?? '–' }}</td>
                 <td>{{ sales ?? '–' }}</td>
-                <td><span [ngStyle]="requisitionRemainingBadgeStyle(remainingQuantity)">{{ (remainingQuantity | number:'1.0-4') ?? '–' }}</span></td>
+                <!-- <td>
+                  <span [ngStyle]="requisitionRemainingBadgeStyle(remainingQuantity)">{{ (requisitionRemainingDisplayValue(remainingQuantity) | number:'1.0-4') ?? '–' }}</span>
+                </td> -->
                 <td style="width: 105px;">
-                  <!-- <app-priority-input [priorities]="priorities()" [(ngModel)]="priority" [disabled]="!canAdd" /> -->
                   <select class="form-select" [(ngModel)]="priority" [disabled]="!canAdd" aria-label="Priority">
                     @for (p of priorities(); track p.Id) {
                       <option [ngValue]="p.Id">{{ p.PriorityName }}</option>
@@ -155,14 +177,17 @@
                   </select>
                 </td>
                 <td>
-                  @if (loadingItem()) {
+                  @if (loadingItemMetrics()) {
                     <span class="spinner-border spinner-border-sm text-success" role="status" aria-label="Loading Count"></span>
                   } @else {
                     <button type="button" class="requisition-count border-0" [disabled]="!(count ?? 0)" [ngbPopover]="countedRequisitionsPopover" [popoverContext]="{ requisitions: countedRequisitions }" popoverTitle="Counted requisitions" triggers="click" [autoClose]="'outside'" container="body" placement="auto" aria-label="Show counted requisitions">{{ count ?? '–' }}</button>
                   }
                 </td>
                 <td>{{ (totalRequestedQuantity | number:'1.0-4') ?? '–' }}</td>
-                <td><span [ngStyle]="requisitionTotalRemainingBadgeStyle(totalRemainingQuantity)">{{ (totalRemainingQuantity | number:'1.0-4') ?? '–' }}</span></td>
+                <td>{{ (producedQuantity | number:'1.0-4') ?? '–' }}</td>
+                <td>
+                  <span [ngStyle]="requisitionTotalRemainingBadgeStyle(totalRemainingQuantity)">{{ (requisitionTotalRemainingDisplayValue(totalRemainingQuantity) | number:'1.0-4') ?? '–' }}</span>
+                </td>
                 <td>
                   <input type="text" class="form-control" maxlength="500" placeholder="Remarks" aria-label="Remarks" [(ngModel)]="remarks" [disabled]="!canAdd" />
                 </td>
@@ -216,11 +241,12 @@
             <th style="width: 110px;">QUANTITY</th>
             <th>STOCK QUANTITY</th>
             <th>SALES QUANTITY</th>
-            <th>REMAINING QUANTITY</th>
+            <!-- <th>REMAINING QUANTITY</th> -->
             <th style="width: 105px;">PRIORITY</th>
             <th class="text-center">COUNT</th>
-            <th>TOTAL QUANTITY</th>
-            <th>TOTAL REMAINING QUANTITY</th>
+            <th>Total Quantity</th>
+            <th>Production Quantity</th>
+            <th>Total Pending Quantity</th>
             <th>REMARKS</th>
             @if (isRequestMode) {
               <th class="text-center">UNRESOLVED</th>
@@ -248,18 +274,17 @@
                 </td>
                 <td>{{ line.StockQuantity }}</td>
                 <td>{{ line.SalesQuantity }}</td>
-                <td>
+                <!-- <td>
                   @if (line.RemainingQuantity != null) {
                     <span [ngStyle]="requisitionRemainingBadgeStyle(line.RemainingQuantity)">
-                      {{ line.RemainingQuantity < 0 ? -line.RemainingQuantity : line.RemainingQuantity }}
+                      {{ (requisitionRemainingDisplayValue(line.RemainingQuantity) | number:'1.0-4') ?? '–' }}
                     </span>
                   } @else {
                     –
                   }
-                </td>
+                </td> -->
                 <td style="width: 105px;" [class.priority-highlight]="((!isRequestMode && isOpen ? draft.priority : line.Priority) ?? 0) > 0">
                   @if (!isRequestMode && isOpen) {
-                    <!-- <app-priority-input *menuPermission="PermissionAction.Update" [priorities]="priorities()" [small]="true" [(ngModel)]="draft.priority" [disabled]="!canWrite" /> -->
                     <select *menuPermission="PermissionAction.Update" class="form-select form-select-sm" [(ngModel)]="draft.priority" [disabled]="!canWrite" aria-label="Priority">
                       @for (p of priorities(); track p.Id) {
                         <option [ngValue]="p.Id">{{ p.PriorityName }}</option>
@@ -270,10 +295,13 @@
                   }
                 </td>
                 <td class="text-center">
-                    <button type="button" class="requisition-count border-0" [disabled]="!(line.Count ?? 0)" [ngbPopover]="countedRequisitionsPopover" [popoverContext]="{ requisitions: line.CountedRequisitions }" popoverTitle="Counted requisitions" triggers="click" [autoClose]="'outside'" container="body" placement="auto" aria-label="Show counted requisitions">{{ line.Count ?? '–' }}</button>
+                  <button type="button" class="requisition-count border-0" [disabled]="!(line.Count ?? 0)" [ngbPopover]="countedRequisitionsPopover" [popoverContext]="{ requisitions: line.CountedRequisitions }" popoverTitle="Counted requisitions" triggers="click" [autoClose]="'outside'" container="body" placement="auto" aria-label="Show counted requisitions">{{ line.Count ?? '–' }}</button>
                 </td>
                 <td>{{ (line.TotalRequestedQuantity | number:'1.0-4') ?? '–' }}</td>
-                <td><span [ngStyle]="requisitionTotalRemainingBadgeStyle(line.TotalRemainingQuantity)">{{ (line.TotalRemainingQuantity | number:'1.0-4') ?? '–' }}</span></td>
+                <td>{{ (line.ProducedQuantity | number:'1.0-4') ?? '–' }}</td>
+                <td>
+                  <span [ngStyle]="requisitionTotalRemainingBadgeStyle(line.TotalRemainingQuantity)">{{ (requisitionTotalRemainingDisplayValue(line.TotalRemainingQuantity) | number:'1.0-4') ?? '–' }}</span>
+                </td>
                 <td>
                   @if (!isRequestMode && isOpen) {
                     <input *menuPermission="PermissionAction.Update" type="text" maxlength="500" class="form-control form-control-sm" aria-label="Line remarks" [(ngModel)]="draft.remarks" [disabled]="!canWrite" />
@@ -281,7 +309,6 @@
                     <div class="g-scrollable-text sm" [title]="line.Remarks || ''">{{ line.Remarks || '-' }}</div>
                   }
                 </td>
-
                 @if (isRequestMode) {
                   <td class="text-center">{{ line.UnresolvedRequestCount }}</td>
                   <td>
@@ -338,7 +365,6 @@
   <button type="button" class="btn btn-secondary" [disabled]="saving()" (click)="close()">
     <i class="fa-solid fa-fw fa-xmark" aria-hidden="true"></i> Close
   </button>
-
 </div>
 
 <ng-template #bulkModal>
@@ -416,18 +442,33 @@
               <th>UOM</th>
               <th style="width: 110px;">QUANTITY</th>
               <th>STOCK QUANTITY</th>
-              <th>SALES QUANTITY</th>
+              <th>
+                SALES QUANTITY
+                @if (bulkAssessmentLoading()) {
+                  <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading sales and stock"></span>
+                } @else if (bulkAssessmentFailed()) {
+                  <button type="button" class="btn btn-link btn-sm p-0" (click)="loadBulkAssessment()">Retry sales &amp; stock</button>
+                }
+              </th>
               <th style="width: 105px;">PRIORITY</th>
-              <th class="text-center">COUNT</th>
-              <th>TOTAL QUANTITY</th>
-              <th>TOTAL REMAINING QUANTITY</th>
+              <th>
+                COUNT
+                @if (bulkMetricsLoading()) {
+                  <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading requisition metrics"></span>
+                } @else if (bulkMetricsFailed()) {
+                  <button type="button" class="btn btn-link btn-sm p-0" (click)="loadBulkMetrics()">Retry metrics</button>
+                }
+              </th>
+              <th>Total Quantity</th>
+              <th>Production Quantity</th>
+              <th>Total Pending Quantity</th>
               <th>REMARKS</th>
             </tr>
           </thead>
           <tbody>
             @if (loadingBulk()) {
               <tr>
-                <td colspan="12" class="text-center py-5">
+                <td colspan="13" class="text-center py-5">
                   <span class="spinner-border text-success" role="status" aria-label="Loading items"></span>
                 </td>
               </tr>
@@ -462,25 +503,27 @@
                       <input type="text" inputmode="decimal" class="form-control form-control-sm bulk-quantity" [disabled]="saving()" aria-label="Bulk Quantity" [value]="draft?.quantityText ?? ''" (input)="setBulkQuantity(row, $any($event.target))" />
                     }
                   </td>
-                  <td>{{ addedLine ? addedLine.StockQuantity : row.stock }}</td>
-                  <td>{{ addedLine ? addedLine.SalesQuantity : row.sales }}</td>
-                                    <td style="width: 105px;" [class.bg-warning-subtle]="(addedLine?.Priority ?? draft?.priority ?? 0) > 0">
+                  <td>{{ (addedLine ? addedLine.StockQuantity : row.stock) ?? '–' }}</td>
+                  <td>{{ (addedLine ? addedLine.SalesQuantity : row.sales) ?? '–' }}</td>
+                  <td style="width: 105px;" [class.bg-warning-subtle]="(addedLine?.Priority ?? draft?.priority ?? 0) > 0">
                     @if (addedLine) {
                       {{ priorityName(addedLine.Priority) }}
                     } @else {
-                      <!-- <app-priority-input [priorities]="priorities()" [small]="true" [disabled]="saving()" [ngModel]="draft?.priority ?? 0" (ngModelChange)="updateBulkDraft(row, { priority: $event })" ariaLabel="Bulk Priority" /> -->
                       <select class="form-select form-select-sm" [disabled]="saving()" [ngModel]="draft?.priority ?? 0" (ngModelChange)="updateBulkDraft(row, { priority: $event })" aria-label="Bulk Priority">
                         @for (p of priorities(); track p.Id) {
                           <option [ngValue]="p.Id">{{ p.PriorityName }}</option>
                         }
-                      </select>                    
+                      </select>
                     }
                   </td>
                   <td class="text-center">
                     <button type="button" class="requisition-count border-0" [disabled]="!(row.count ?? 0)" [ngbPopover]="countedRequisitionsPopover" [popoverContext]="{ requisitions: row.countedRequisitions }" popoverTitle="Counted requisitions" triggers="click" [autoClose]="'outside'" container="body" placement="auto" aria-label="Show counted requisitions">{{ row.count ?? '–' }}</button>
                   </td>
                   <td>{{ (row.totalRequestedQuantity | number:'1.0-4') ?? '–' }}</td>
-                  <td><span [ngStyle]="requisitionTotalRemainingBadgeStyle(row.totalRemainingQuantity)">{{ (row.totalRemainingQuantity | number:'1.0-4') ?? '–' }}</span></td>
+                  <td>{{ (row.producedQuantity | number:'1.0-4') ?? '–' }}</td>
+                  <td>
+                    <span [ngStyle]="requisitionTotalRemainingBadgeStyle(row.totalRemainingQuantity)">{{ (requisitionTotalRemainingDisplayValue(row.totalRemainingQuantity) | number:'1.0-4') ?? '–' }}</span>
+                  </td>
                   <td>
                     @if (addedLine) {
                       <div class="g-scrollable-text sm" [title]="addedLine.Remarks || ''">{{ addedLine.Remarks || '-' }}</div>
@@ -491,7 +534,7 @@
                 </tr>
               } @empty {
                 @if (bulkViewed()) {
-                  <tr><td colspan="12" class="text-center text-muted py-4">No matching items.</td></tr>
+                  <tr><td colspan="13" class="text-center text-muted py-4">No matching items.</td></tr>
                 }
               }
             }
@@ -533,14 +576,13 @@
   @if (historyLine; as line) {
     <p class="mb-2 text-center">
       <strong>{{ line.ItemName }}</strong>
-      <!-- <strong>{{ line.ItemId }} · {{ line.ItemName }}</strong> -->
     </p>
     <div class="d-flex justify-content-center align-items-center flex-wrap gap-2 small mb-3">
       <span>Current Acknowledged Quantity <strong class="text-black">{{ line.Quantity }}</strong></span>
       <span class="text-muted" aria-hidden="true">|</span>
       <span>
         <strong [ngStyle]="requisitionRemainingBadgeStyle(line.RemainingQuantity)">
-          {{ line.RemainingQuantity == null ? '–' : (line.RemainingQuantity < 0 ? -line.RemainingQuantity : line.RemainingQuantity) }}
+          {{ (requisitionRemainingDisplayValue(line.RemainingQuantity) | number:'1.0-4') ?? '–' }}
         </strong>
         Production Remaining (Packing Stock)
       </span>
@@ -662,9 +704,6 @@
     </div>
   }
 </ng-template>
-
-
-
 
 <ng-template #countedRequisitionsPopover let-requisitions="requisitions">
   <div style="max-height: 260px; overflow-y: auto;">

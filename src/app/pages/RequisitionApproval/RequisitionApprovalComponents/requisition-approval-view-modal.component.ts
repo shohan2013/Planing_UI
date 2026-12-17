@@ -10,7 +10,7 @@ import { IDropdownBind } from 'src/app/core/model/Common/dropdown-bind';
 import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { RequisitionApprovalService } from 'src/app/core/services/RequisitionApproval/requisition-approval.service';
 
-import { requisitionRemainingBadgeStyle, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
+import { requisitionRemainingBadgeStyle, requisitionRemainingDisplayValue, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
 
 type ViewModalState = 'loading' | 'ready' | 'failed';
 
@@ -28,6 +28,7 @@ export class RequisitionApprovalViewModalComponent implements OnInit {
   readonly lines = signal<IViewRequisitionLine[]>([]);
 
     readonly requisitionRemainingBadgeStyle = requisitionRemainingBadgeStyle;
+    readonly requisitionRemainingDisplayValue = requisitionRemainingDisplayValue;
     readonly requisitionTotalRemainingBadgeStyle = requisitionTotalRemainingBadgeStyle;
 
   readonly lineSearch = signal('');

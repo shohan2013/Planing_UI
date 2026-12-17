@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, Input, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormArray, FormControl, FormGroup, FormsModule, NgModel, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgbActiveModal, NgbModal, NgbModalRef, NgbPopoverModule, NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
@@ -20,23 +20,23 @@ import { PermissionAction } from 'src/app/core/services/Authorization/authorizat
 import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { RequisitionService } from 'src/app/core/services/Requisition/requisition.service';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
-// import { PriorityInputComponent } from 'src/app/shared/priority-input/priority-input.component';
-import { requisitionRemainingBadgeStyle, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
-
+import { requisitionRemainingBadgeStyle, requisitionRemainingDisplayValue, requisitionTotalRemainingBadgeStyle, requisitionTotalRemainingDisplayValue } from 'src/app/shared/utils/requisition-quantity-badge.styles';
 type FormModalState = 'initializing' | 'ready' | 'submitting' | 'failed';
+
 type BulkRow = {
   itemId: number;
   itemName: string;
   sizeId: number | null;
   size: string | null;
-  priority: number | null;
+  priority: number;
   uomId: number | null;
-  stockQuantity: number;
-  salesQuantity: number;
+  stockQuantity: number | null;
+  salesQuantity: number | null;
   count: number | null;
   countedRequisitions: Record<string, string>;
   totalRequestedQuantity: number | null;
   totalRemainingQuantity: number | null;
+  producedQuantity: number | null;
   quantity: number | null;
   remarks: string;
 };
@@ -49,31 +49,41 @@ type BulkRow = {
   styleUrl: './requisition-form-modal.component.scss',
 })
 export class RequisitionFormModalComponent implements OnInit {
-
-
+  @ViewChild('bulkModal') bulkModal!: TemplateRef<unknown>;
 
   readonly PermissionAction = PermissionAction;
   readonly DocumentStatusId = DocumentStatusId;
 
-  @ViewChild('bulkModal') bulkModal!: TemplateRef<unknown>;
-
-      readonly requisitionRemainingBadgeStyle = requisitionRemainingBadgeStyle;
-      readonly requisitionTotalRemainingBadgeStyle = requisitionTotalRemainingBadgeStyle;
+    readonly requisitionRemainingBadgeStyle = requisitionRemainingBadgeStyle;
+    readonly requisitionTotalRemainingBadgeStyle = requisitionTotalRemainingBadgeStyle;
+    readonly requisitionRemainingDisplayValue = requisitionRemainingDisplayValue;
+    readonly requisitionTotalRemainingDisplayValue = requisitionTotalRemainingDisplayValue;
 
   readonly state = signal<FormModalState>('initializing');
   readonly units = signal<IUnit[]>([]);
   readonly businesses = signal<IBusiness[]>([]);
   readonly plannerUoMs = signal<IPlannerUoM[]>([]);
+  
   readonly plannerUoMsLoading = signal(false);
+  readonly uomFailed = signal(false);
+  readonly priorityLoading = signal(false);
+  readonly priorityFailed = signal(false);
+  private prioritySubscription?: Subscription;
+
   readonly productTypes = signal<IProductType[]>([]);
   readonly priorities = signal<IPriority[]>([]);
   readonly documentStatuses = signal<IDropdownBind[]>([]);
   readonly unitDataLoading = signal(false);
+
   readonly isItemSearching = signal(false);
   readonly itemSearchCompleted = signal(false);
   readonly itemSearchHasResults = signal(true);
   readonly itemSearchFailed = signal(false);
   readonly itemQuantitiesLoading = signal(false);
+  readonly itemQuantitiesFailed = signal(false);
+  readonly itemCountLoading = signal(false);
+  readonly itemCountFailed = signal(false);
+
   readonly bulkSizes = signal<IDropdownBind[]>([]);
   readonly bulkSubCategories = signal<IDropdownBind[]>([]);
   readonly bulkGrades = signal<IDropdownBind[]>([]);
@@ -82,6 +92,10 @@ export class RequisitionFormModalComponent implements OnInit {
   readonly bulkFiltersReady = signal(false);
   readonly bulkRows = signal<BulkRow[]>([]);
   readonly bulkItemsLoading = signal(false);
+  readonly bulkAssessmentLoading = signal(false);
+  readonly bulkAssessmentFailed = signal(false);
+  readonly bulkMetricsLoading = signal(false);
+  readonly bulkMetricsFailed = signal(false);
   readonly bulkViewed = signal(false);
   readonly bulkError = signal('');
   readonly bulkSearch = signal('');
@@ -95,6 +109,7 @@ export class RequisitionFormModalComponent implements OnInit {
     SubCategoryId: new FormControl(0, { nonNullable: true }),
     GradeId: new FormControl(0, { nonNullable: true }),
   });
+
   readonly formGroup = new FormGroup({
     UnitId: new FormControl('', Validators.required),
     BusinessId: new FormControl('', Validators.required),
@@ -105,6 +120,26 @@ export class RequisitionFormModalComponent implements OnInit {
     Lines: new FormArray([]),
   });
 
+  readonly lineFormGroup = new FormGroup({
+    ProductTypeId: new FormControl<number | null>(null, Validators.required),
+    ItemSearch: new FormControl<IItem | string>({ value: '', disabled: true }, Validators.required),
+    ItemId: new FormControl('', Validators.required),
+    ItemName: new FormControl(''),
+    SizeID: new FormControl<number | null>(null),
+    Size: new FormControl<string | null>(null),
+    Priority: new FormControl(0, { nonNullable: true }),
+    UOMId: new FormControl('', Validators.required),
+    Quantity: new FormControl('', [Validators.required, Validators.min(1)]),
+    StockQuantity: new FormControl<number | null>(null),
+    SalesQuantity: new FormControl<number | null>(null),
+    Count: new FormControl<number | null>(null),
+    CountedRequisitions: new FormControl<Record<string, string>>({}, { nonNullable: true }),
+    TotalRequestedQuantity: new FormControl<number | null>(null),
+    TotalRemainingQuantity: new FormControl<number | null>(null),
+    ProducedQuantity: new FormControl<number | null>(null),
+    RemainingQuantity: new FormControl<number | null>(null),
+    Remarks: new FormControl('', Validators.maxLength(500)),
+  });
 
   readonly lineSearch = signal('');
   private readonly mainLineRows = signal<{ line: AbstractControl; index: number }[]>([]);
@@ -122,7 +157,6 @@ export class RequisitionFormModalComponent implements OnInit {
     const rows = this.mainLineRows();
     const search = this.lineSearch().trim().toLowerCase();
     if (!search) return rows;
-
     return rows.filter(({ line }) =>
       String(line.get('ItemName')?.value ?? '').toLowerCase().includes(search) ||
       String(line.get('ItemId')?.value ?? '').includes(search));
@@ -138,33 +172,8 @@ export class RequisitionFormModalComponent implements OnInit {
     { initialValue: 0 },
   );
 
-  priorityName(id: number | null): string {
-    return this.priorities().find(p => p.Id === (id ?? 0))?.PriorityName ?? 'N/A';
-  }
-
-  readonly lineFormGroup = new FormGroup({
-    ProductTypeId: new FormControl<number | null>(null, Validators.required),
-    ItemSearch: new FormControl<IItem | string>({ value: '', disabled: true }, Validators.required),
-    ItemId: new FormControl('', Validators.required),
-    ItemName: new FormControl(''),
-    SizeID: new FormControl<number | null>(null),
-    Size: new FormControl<string | null>(null),
-    Priority: new FormControl<number | null>(null),
-    UOMId: new FormControl('', Validators.required),
-    Quantity: new FormControl('', [Validators.required, Validators.min(1)]),
-    StockQuantity: new FormControl(0),
-    SalesQuantity: new FormControl(0),
-    Count: new FormControl<number | null>(null),
-    CountedRequisitions: new FormControl<Record<string, string>>({}, { nonNullable: true }),
-    TotalRequestedQuantity: new FormControl<number | null>(null),
-    TotalRemainingQuantity: new FormControl<number | null>(null),
-    RemainingQuantity: new FormControl<number | null>(null),
-    Remarks: new FormControl('', Validators.maxLength(500)),
-  });
-
   submitted = false;
   lineSubmitted = false;
-  // deletedLineIds: number[] = [];
   private readonly destroyRef = inject(DestroyRef);
   private bulkModalRef?: NgbModalRef;
   private bulkRequestId = 0;
@@ -172,9 +181,10 @@ export class RequisitionFormModalComponent implements OnInit {
   private plannerUoMRequestId = 0;
   private bulkSizeSubscription?: Subscription;
   private bulkItemsSubscription?: Subscription;
+  private bulkAssessmentSubscription?: Subscription;
+  private bulkMetricsSubscription?: Subscription;
   private itemQuantitiesSubscription?: Subscription;
   private itemCountSubscription?: Subscription;
-  readonly itemCountLoading = signal(false);
   private appliedBulkFilters = { ProductTypeId: 0, SizeId: 0, SubCategoryId: 0, GradeId: 0 };
   private bulkResultContext = '';
   private bulkNeedsReload = false;
@@ -191,7 +201,6 @@ export class RequisitionFormModalComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-
     this.bulkReload$.pipe(debounceTime(800), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.bulkSearchPending && this.bulkModalRef && this.bulkViewed()) {
         this.bulkSearchPending = false;
@@ -203,6 +212,7 @@ export class RequisitionFormModalComponent implements OnInit {
       this.bulkFilters.controls.GradeId.valueChanges,
     ).pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.onBulkFilterChange());
+
     this.watchItemInput();
     this.watchProductType();
     this.watchDateRange();
@@ -218,30 +228,47 @@ export class RequisitionFormModalComponent implements OnInit {
   get selectedBulkProductTypeId(): number { return Number(this.bulkFilters.controls.ProductTypeId.value); }
   get hasSelectedLineProductType(): boolean { return this.isValidProductType(this.selectedLineProductTypeId); }
   get hasSelectedBulkProductType(): boolean { return this.isValidProductType(this.selectedBulkProductTypeId); }
+  get isACRL(): boolean { return this.selectedUnitId === 6; }
+
   get dateRangeInvalid(): boolean {
     const start = this.formGroup.controls.StartDate.value;
     const end = this.formGroup.controls.EndDate.value;
     return !!start && !!end && start > end;
   }
+
   get canShowAddProduct(): boolean {
     return this.state() === 'ready' && !this.unitDataLoading() && this.selectedUnitId > 0 &&
       Number(this.formGroup.controls.BusinessId.value) > 0 &&
       !!this.formGroup.controls.StartDate.value && !!this.formGroup.controls.EndDate.value && !this.dateRangeInvalid;
   }
+
   get canAddLine(): boolean {
-        return this.canShowAddProduct && this.hasSelectedLineProductType &&
-              !this.itemQuantitiesLoading() && !this.itemCountLoading();
+    const { StockQuantity, SalesQuantity } = this.lineFormGroup.controls;
+    return this.canShowAddProduct && this.hasSelectedLineProductType &&
+      StockQuantity.value !== null && SalesQuantity.value !== null &&
+      !this.itemQuantitiesLoading() && !this.itemCountLoading() &&
+      !this.itemQuantitiesFailed() && !this.itemCountFailed();
   }
-  get isACRL(): boolean { return this.selectedUnitId === 6; }
 
   get bulkSelectedCount(): number {
-    return Array.from(this.bulkDrafts.values()).filter(row =>
-      row.quantity !== null && Number.isFinite(row.quantity) && row.quantity > 0).length;
+    return this.selectedBulkRows.length;
   }
+
   get canAddBulk(): boolean {
+    const selected = this.selectedBulkRows;
     return this.canShowAddProduct && this.isValidProductType(this.appliedBulkFilters.ProductTypeId) && this.bulkViewed() &&
-      !this.bulkItemsLoading() && !this.bulkError() && this.bulkSelectedCount > 0 &&
+      !this.bulkItemsLoading() && !this.bulkError() && selected.length > 0 &&
+      selected.every(row => row.stockQuantity !== null && row.salesQuantity !== null) &&
       this.bulkResultContext === this.currentBulkContext();
+  }
+
+  private get selectedBulkRows(): BulkRow[] {
+    return Array.from(this.bulkDrafts.values()).filter(row =>
+      row.quantity !== null && Number.isFinite(row.quantity) && row.quantity > 0);
+  }
+
+  priorityName(id: number | null): string {
+    return this.priorities().find(p => p.Id === (id ?? 0))?.PriorityName ?? 'N/A';
   }
 
   private isValidProductType(productTypeId: number): boolean {
@@ -264,6 +291,7 @@ export class RequisitionFormModalComponent implements OnInit {
   private invalidateBulkResults(): void {
     this.bulkSearchPending = false;
     ++this.bulkRequestId;
+    this.cancelBulkDetails();
     this.bulkItemsSubscription?.unsubscribe();
     this.bulkItemsSubscription = undefined;
     this.bulkDrafts.clear();
@@ -304,8 +332,6 @@ export class RequisitionFormModalComponent implements OnInit {
     }
   }
 
-
-
   close(): void {
     if (!this.isSubmitting) this.activeModal.close({ changed: false });
   }
@@ -315,8 +341,7 @@ export class RequisitionFormModalComponent implements OnInit {
   }
 
   submit(): void {
-    if (this.isSubmitting) return;
-    this.create();
+    if (!this.isSubmitting) this.create();
   }
 
   onUnitChange(): void {
@@ -349,6 +374,7 @@ export class RequisitionFormModalComponent implements OnInit {
     this.lineSubmitted = true;
     this.lineFormGroup.markAllAsTouched();
     if (!this.canAddLine || this.lineFormGroup.invalid) return;
+
     const value = this.lineFormGroup.getRawValue();
     const productTypeId = Number(value.ProductTypeId);
     const itemId = Number(value.ItemId);
@@ -365,23 +391,25 @@ export class RequisitionFormModalComponent implements OnInit {
       this.toastr.warning('Please select a valid UoM.');
       return;
     }
+
     this.lines.push(new FormGroup({
       ID: new FormControl(0),
       ReqID: new FormControl(0),
       ProductTypeId: new FormControl(productTypeId),
       ItemId: new FormControl(itemId),
       ItemName: new FormControl(value.ItemName ?? ''),
-      SizeID: new FormControl<number | null>(value.SizeID ?? null),
-      Size: new FormControl<string | null>(value.Size ?? null),
-      Priority: new FormControl<number | null>(value.Priority ?? null),
+      SizeID: new FormControl<number | null>(value.SizeID),
+      Size: new FormControl<string | null>(value.Size),
+      Priority: new FormControl(value.Priority, { nonNullable: true }),
       UOMId: new FormControl(selectedUoM.UoMId),
       UOMName: new FormControl(selectedUoM.UoMName ?? ''),
       Quantity: new FormControl(Number(value.Quantity), [Validators.required, Validators.min(0.0001)]),
       RemainingQuantity: new FormControl<number | null>(value.RemainingQuantity),
+      ProducedQuantity: new FormControl<number | null>(value.ProducedQuantity),
       TotalRequestedQuantity: new FormControl<number | null>(value.TotalRequestedQuantity),
       TotalRemainingQuantity: new FormControl<number | null>(value.TotalRemainingQuantity),
-      StockQuantity: new FormControl(Number(value.StockQuantity) || 0),
-      SalesQuantity: new FormControl(Number(value.SalesQuantity) || 0),
+      StockQuantity: new FormControl(value.StockQuantity),
+      SalesQuantity: new FormControl(value.SalesQuantity),
       Count: new FormControl<number | null>(value.Count),
       CountedRequisitions: new FormControl<Record<string, string>>(value.CountedRequisitions, { nonNullable: true }),
       Remarks: new FormControl(value.Remarks ?? ''),
@@ -390,7 +418,6 @@ export class RequisitionFormModalComponent implements OnInit {
     }));
     this.syncHeaderLock();
     this.resetLineInput(productTypeId);
-    this.lineSubmitted = false;
   }
 
   removeLine(index: number): void {
@@ -404,6 +431,7 @@ export class RequisitionFormModalComponent implements OnInit {
       this.toastr.warning('Select Product Type and valid header information first.');
       return;
     }
+
     const item = event.item as IItem;
     const itemId = Number(item.Id);
     if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 2147483647) {
@@ -411,29 +439,18 @@ export class RequisitionFormModalComponent implements OnInit {
       return;
     }
 
-    // Keep the selected item even when the current item/type pair is a duplicate.
-    // Changing type can then make this same selection available for Add.
-    this.cancelItemQuantities();
     this.lineFormGroup.patchValue({
       ItemSearch: item,
       ItemId: String(itemId),
       ItemName: item.Name,
       SizeID: item.SizeId ?? null,
-      Size: item.Size ?? null,
-      StockQuantity: 0,
-      SalesQuantity: item.SalesQuantity,
+      Size: item.Size ?? null
     }, { emitEvent: false });
-    this.clearItemCount();
-    this.lineFormGroup.patchValue({
-      
-      Count: item.Count,
-      CountedRequisitions: item.CountedRequisitions ?? {},
-      TotalRequestedQuantity: item.TotalRequestedQuantity,
-      TotalRemainingQuantity: item.TotalRemainingQuantity,
-      RemainingQuantity: item.RemainingQuantity,
-    }, { emitEvent: false });
+
     this.loadItemQuantities(itemId);
+    this.loadItemCount();
     this.resetItemSearchState();
+
     if (this.isAlreadyAdded(itemId, this.selectedLineProductTypeId)) {
       this.toastr.warning('Item already exists for this Product Type.');
     }
@@ -452,9 +469,11 @@ export class RequisitionFormModalComponent implements OnInit {
           this.isItemSearching.set(false);
           return of([]);
         }
+
         this.isItemSearching.set(true);
-        return this.requisitionService.GetItemList( this.selectedUnitId, text, Number(this.formGroup.controls.BusinessId.value), this.formGroup.controls.StartDate.value!, this.formGroup.controls.EndDate.value!, this.selectedLineProductTypeId,)
-        .pipe(
+        return this.requisitionService.GetItemList(
+          this.selectedUnitId, text, Number(this.formGroup.controls.BusinessId.value),
+        ).pipe(
           tap(items => {
             this.itemSearchCompleted.set(true);
             this.itemSearchHasResults.set(items.length > 0);
@@ -464,6 +483,7 @@ export class RequisitionFormModalComponent implements OnInit {
             this.itemSearchCompleted.set(true);
             this.itemSearchHasResults.set(false);
             this.itemSearchFailed.set(true);
+            this.toastr.error('Unable to search requisition items.');
             return of([]);
           }),
           finalize(() => this.isItemSearching.set(false)),
@@ -472,12 +492,8 @@ export class RequisitionFormModalComponent implements OnInit {
       takeUntilDestroyed(this.destroyRef),
     );
 
-
-
   itemFormatter = (item: IItem | string): string =>
-  typeof item === 'string'
-    ? item
-    : `${item?.Name ?? ''}${item?.Size ? ` — Size: ${item.Size}` : ''}`;
+    typeof item === 'string' ? item : (item?.Name ?? '');
 
   scrollActiveItem(): void {
     setTimeout(() => {
@@ -501,6 +517,7 @@ export class RequisitionFormModalComponent implements OnInit {
 
   openBulkModal(): void {
     if (!this.canShowAddProduct || !this.isACRL || !this.bulkModal || this.bulkModalRef) return;
+
     const modalRef = this.modalService.open(this.bulkModal, {
       fullscreen: true, scrollable: true, backdrop: 'static', keyboard: false,
       windowClass: 'requisition-bulk-modal',
@@ -509,14 +526,15 @@ export class RequisitionFormModalComponent implements OnInit {
     modalRef.hidden.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.bulkModalRef === modalRef) this.cleanupBulkModal();
     });
-    if (this.bulkNeedsReload) {
-      this.bulkNeedsReload = false;
-      this.bulkViewed.set(false);
-    }
+
+    const reloadPage = this.bulkNeedsReload;
+    this.bulkNeedsReload = false;
+
     const unitId = this.selectedUnitId;
     const businessId = Number(this.formGroup.controls.BusinessId.value);
     const requestId = ++this.filterRequestId;
     let firstSizeEmission = true;
+
     this.bulkSizeSubscription = this.bulkFilters.controls.SizeId.valueChanges.pipe(
       startWith(this.bulkFilters.controls.SizeId.value),
       distinctUntilChanged(),
@@ -543,6 +561,7 @@ export class RequisitionFormModalComponent implements OnInit {
       this.bulkSubCategories.set(subCategories);
       this.bulkSubCategoriesLoading.set(false);
     });
+
     this.bulkFiltersLoading.set(true);
     this.bulkFiltersReady.set(false);
     forkJoin({
@@ -565,16 +584,22 @@ export class RequisitionFormModalComponent implements OnInit {
     });
 
     if (!this.bulkViewed()) this.onBulkFilterChange();
+    else if (reloadPage) this.queueBulkPage();
   }
 
   private cleanupBulkModal(): void {
-
-    if (this.bulkSearchPending) {
+    if (this.bulkSearchPending || this.bulkItemsLoading() ||
+        this.bulkAssessmentLoading() || this.bulkMetricsLoading()) {
       this.bulkNeedsReload = true;
-      this.bulkItemsLoading.set(false);
     }
+
     this.bulkSearchPending = false;
+    ++this.bulkRequestId;
     ++this.filterRequestId;
+    this.bulkItemsSubscription?.unsubscribe();
+    this.bulkItemsSubscription = undefined;
+    this.bulkItemsLoading.set(false);
+    this.cancelBulkDetails();
     this.bulkSizeSubscription?.unsubscribe();
     this.bulkSizeSubscription = undefined;
     this.bulkSubCategoriesLoading.set(false);
@@ -603,7 +628,18 @@ export class RequisitionFormModalComponent implements OnInit {
     this.bulkDrafts.clear();
     this.bulkRows.set([]);
     this.bulkTotalItems.set(0);
-    this.onBulkFilterChange();
+    if (this.hasSelectedBulkProductType) {
+      this.onBulkFilterChange();
+    } else {
+      ++this.bulkRequestId;
+      this.bulkSearchPending = false;
+      this.bulkItemsSubscription?.unsubscribe();
+      this.bulkItemsLoading.set(false);
+      this.cancelBulkDetails();
+      this.bulkViewed.set(false);
+      this.bulkError.set('');
+      this.bulkResultContext = '';
+    }
   }
 
   private onBulkFilterChange(): void {
@@ -622,6 +658,8 @@ export class RequisitionFormModalComponent implements OnInit {
   private queueBulkPage(): void {
     if (!this.bulkModalRef || !this.bulkViewed() || !this.hasSelectedBulkProductType) return;
     ++this.bulkRequestId;
+    this.bulkItemsSubscription?.unsubscribe();
+    this.cancelBulkDetails();
     this.bulkSearchPending = true;
     this.bulkItemsLoading.set(true);
     this.bulkError.set('');
@@ -629,17 +667,20 @@ export class RequisitionFormModalComponent implements OnInit {
   }
 
   private loadBulkPage(): void {
-      if (!this.canShowAddProduct || !this.isValidProductType(this.appliedBulkFilters.ProductTypeId) ||
+    if (!this.canShowAddProduct || !this.isValidProductType(this.appliedBulkFilters.ProductTypeId) ||
         this.bulkResultContext !== this.currentBulkContext()) {
       this.bulkItemsLoading.set(false);
       this.bulkError.set('The requisition context changed. Reopen bulk items to continue.');
       return;
     }
+
     const requestId = ++this.bulkRequestId;
     this.bulkItemsSubscription?.unsubscribe();
+    this.cancelBulkDetails();
     this.bulkItemsLoading.set(true);
     this.bulkError.set('');
     const search = this.bulkSearch().trim();
+
     this.bulkItemsSubscription = this.requisitionService.GetBulkItems({
       UnitID: this.selectedUnitId,
       BusinessID: Number(this.formGroup.controls.BusinessId.value),
@@ -651,31 +692,41 @@ export class RequisitionFormModalComponent implements OnInit {
       SubCategoryID: this.appliedBulkFilters.SubCategoryId,
       GradeID: this.appliedBulkFilters.GradeId,
     }, {
-      page: this.bulkCurrentPage(), pageSize: this.bulkPageSize(), globalSearch: search.length >= 2 ? search : '',
+      page: this.bulkCurrentPage(),
+      pageSize: this.bulkPageSize(),
+      globalSearch: search.length >= 2 ? search : '',
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         if (requestId !== this.bulkRequestId) return;
+
         this.bulkRows.set(response.Data.map(item => {
           const itemId = Number(item.ItemID);
           const draft = this.bulkDrafts.get(itemId);
           const row: BulkRow = {
-            itemId, itemName: item.ItemName,
+            itemId,
+            itemName: item.ItemName,
             sizeId: item.SizeId ?? null,
             size: item.Size ?? null,
-            priority: draft?.priority ?? null,
+            priority: draft?.priority ?? 0,
             uomId: draft?.uomId ?? (this.plannerUoMs().length === 1 ? this.plannerUoMs()[0].UoMId : null),
-            stockQuantity: Number(item.StockQuantity), salesQuantity: Number(item.SalesQuantity),
-            count: item.Count,
-            countedRequisitions: item.CountedRequisitions ?? {},
-            totalRequestedQuantity: item.TotalRequestedQuantity,
-            totalRemainingQuantity: item.TotalRemainingQuantity,
-            quantity: draft?.quantity ?? null, remarks: draft?.remarks ?? '',
+            stockQuantity: draft?.stockQuantity ?? null,
+            salesQuantity: draft?.salesQuantity ?? null,
+            count: draft?.count ?? null,
+            countedRequisitions: draft?.countedRequisitions ?? {},
+            totalRequestedQuantity: draft?.totalRequestedQuantity ?? null,
+            totalRemainingQuantity: draft?.totalRemainingQuantity ?? null,
+            producedQuantity: draft?.producedQuantity ?? null,
+            quantity: draft?.quantity ?? null,
+            remarks: draft?.remarks ?? '',
           };
           if (draft) this.bulkDrafts.set(itemId, row);
           return row;
         }));
+
         this.bulkTotalItems.set(response.Total);
         this.bulkItemsLoading.set(false);
+        this.loadBulkAssessment();
+        this.loadBulkMetrics();
       },
       error: (error: HttpErrorResponse) => {
         if (requestId !== this.bulkRequestId) return;
@@ -685,13 +736,127 @@ export class RequisitionFormModalComponent implements OnInit {
     });
   }
 
+  private cancelBulkDetails(): void {
+    this.bulkAssessmentSubscription?.unsubscribe();
+    this.bulkMetricsSubscription?.unsubscribe();
+    this.bulkAssessmentSubscription = undefined;
+    this.bulkMetricsSubscription = undefined;
+    this.bulkAssessmentLoading.set(false);
+    this.bulkMetricsLoading.set(false);
+    this.bulkAssessmentFailed.set(false);
+    this.bulkMetricsFailed.set(false);
+  }
+
+  private patchBulkDetails(getDetails: (itemId: number) => Partial<BulkRow> | undefined): void {
+    this.bulkRows.update(rows => rows.map(row => {
+      const details = getDetails(row.itemId);
+      if (!details) return row;
+      const updated = { ...row, ...details };
+      if (this.bulkDrafts.has(row.itemId)) this.bulkDrafts.set(row.itemId, updated);
+      return updated;
+    }));
+  }
+
+  loadBulkAssessment(): void {
+    this.bulkAssessmentSubscription?.unsubscribe();
+    this.bulkAssessmentFailed.set(false);
+
+    const itemIds = this.bulkRows().map(row => row.itemId);
+    const { BusinessId, StartDate, EndDate } = this.formGroup.controls;
+    const fromDate = StartDate.value;
+    const toDate = EndDate.value;
+    if (!this.bulkModalRef || this.bulkItemsLoading() || this.bulkError() ||
+        this.bulkResultContext !== this.currentBulkContext() || !itemIds.length || !fromDate || !toDate) return;
+
+    const requestId = this.bulkRequestId;
+    this.bulkAssessmentLoading.set(true);
+    this.bulkAssessmentSubscription = this.requisitionService.GetSalesStockAssessment(
+      itemIds, this.selectedUnitId, Number(BusinessId.value), fromDate, toDate,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        if (requestId === this.bulkRequestId) this.bulkAssessmentLoading.set(false);
+      }),
+    ).subscribe({
+      next: items => {
+        if (requestId !== this.bulkRequestId) return;
+        const byId = new Map(items.map(item => [item.ItemId, item]));
+
+        this.patchBulkDetails(itemId => {
+          const item = byId.get(itemId);
+          return item ? {
+            stockQuantity: item.StockQuantity,
+            salesQuantity: item.SalesQuantity,
+          } : undefined;
+        });
+
+        if (itemIds.some(itemId => !byId.has(itemId))) {
+          this.bulkAssessmentFailed.set(true);
+          this.toastr.error('Sales and stock were not returned for some bulk items.');
+        }
+      },
+      error: () => {
+        if (requestId !== this.bulkRequestId) return;
+        this.bulkAssessmentFailed.set(true);
+        this.toastr.error('Unable to load sales and stock for bulk items.');
+      },
+    });
+  }
+
+  loadBulkMetrics(): void {
+    this.bulkMetricsSubscription?.unsubscribe();
+    this.bulkMetricsFailed.set(false);
+
+    const itemIds = this.bulkRows().map(row => row.itemId);
+    const { BusinessId, StartDate, EndDate } = this.formGroup.controls;
+    const fromDate = StartDate.value;
+    const toDate = EndDate.value;
+    if (!this.bulkModalRef || this.bulkItemsLoading() || this.bulkError() ||
+        this.bulkResultContext !== this.currentBulkContext() || !itemIds.length || !fromDate || !toDate) return;
+
+    const requestId = this.bulkRequestId;
+    this.bulkMetricsLoading.set(true);
+    this.bulkMetricsSubscription = this.requisitionService.GetItemMetrics(
+      itemIds, this.selectedUnitId, Number(BusinessId.value), fromDate, toDate,
+    ).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        if (requestId === this.bulkRequestId) this.bulkMetricsLoading.set(false);
+      }),
+    ).subscribe({
+      next: items => {
+        if (requestId !== this.bulkRequestId) return;
+        const byId = new Map(items.map(item => [item.ItemId, item]));
+
+        this.patchBulkDetails(itemId => {
+          const item = byId.get(itemId);
+          return item ? {
+            count: item.Count,
+            countedRequisitions: item.CountedRequisitions,
+            totalRequestedQuantity: item.TotalRequestedQuantity,
+            totalRemainingQuantity: item.TotalRemainingQuantity,
+            producedQuantity: item.ProducedQuantity,
+          } : undefined;
+        });
+
+        if (itemIds.some(itemId => !byId.has(itemId))) {
+          this.bulkMetricsFailed.set(true);
+          this.toastr.error('Requisition metrics were not returned for some bulk items.');
+        }
+      },
+      error: () => {
+        if (requestId !== this.bulkRequestId) return;
+        this.bulkMetricsFailed.set(true);
+        this.toastr.error('Unable to load requisition metrics for bulk items.');
+      },
+    });
+  }
+
   setBulkSearch(value: string): void {
     const previous = this.bulkSearch().trim();
     const next = value.trim();
     this.bulkSearch.set(value);
-
     if ((previous.length >= 2 ? previous : '') === (next.length >= 2 ? next : '')) return;
-
     this.bulkCurrentPage.set(1);
     this.queueBulkPage();
   }
@@ -722,8 +887,9 @@ export class RequisitionFormModalComponent implements OnInit {
   }
 
   setBulkPriority(row: BulkRow, priority: number | null): void {
-    this.updateBulkDraft({ ...row, priority });
+    this.updateBulkDraft({ ...row, priority: priority ?? 0 });
   }
+
   setBulkRemarks(row: BulkRow, remarks: string): void {
     this.updateBulkDraft({ ...row, remarks });
   }
@@ -731,7 +897,8 @@ export class RequisitionFormModalComponent implements OnInit {
   setBulkUoM(row: BulkRow, value: string): void {
     const uomId = Number(value);
     this.updateBulkDraft({
-      ...row, uomId: this.plannerUoMs().some(uom => uom.UoMId === uomId) ? uomId : null,
+      ...row,
+      uomId: this.plannerUoMs().some(uom => uom.UoMId === uomId) ? uomId : null,
     });
   }
 
@@ -741,8 +908,10 @@ export class RequisitionFormModalComponent implements OnInit {
   }
 
   addBulkLines(): void {
-    if (!this.canShowAddProduct || this.bulkItemsLoading()) return;
-    if (!this.isValidProductType(this.appliedBulkFilters.ProductTypeId)) {
+    if (!this.canShowAddProduct || this.bulkItemsLoading() || this.bulkError()) return;
+
+    const productTypeId = this.appliedBulkFilters.ProductTypeId;
+    if (!this.isValidProductType(productTypeId)) {
       this.toastr.warning('Please select Product Type.');
       return;
     }
@@ -750,10 +919,14 @@ export class RequisitionFormModalComponent implements OnInit {
       this.toastr.warning('The requisition context changed. Reopen bulk items before adding.');
       return;
     }
-    const selected = Array.from(this.bulkDrafts.values()).filter(row =>
-      row.quantity !== null && Number.isFinite(row.quantity) && row.quantity > 0);
+
+    const selected = this.selectedBulkRows;
     if (!selected.length) {
       this.toastr.warning('Enter a quantity greater than zero for at least one item.');
+      return;
+    }
+    if (selected.some(row => row.stockQuantity === null || row.salesQuantity === null)) {
+      this.toastr.warning('Load sales and stock for every selected item before adding.');
       return;
     }
     if (selected.some(row => row.quantity !== null && row.quantity < 0.0001)) {
@@ -764,7 +937,6 @@ export class RequisitionFormModalComponent implements OnInit {
       this.toastr.warning('Please select UoM for every selected item.');
       return;
     }
-    const productTypeId = this.appliedBulkFilters.ProductTypeId;
     if (selected.some(row => this.isAlreadyAdded(row.itemId, productTypeId))) {
       this.toastr.warning('Some selected items are already added for this Product Type.');
       return;
@@ -773,6 +945,7 @@ export class RequisitionFormModalComponent implements OnInit {
       this.toastr.error('An item ID is outside the supported range.');
       return;
     }
+
     selected.forEach(row => {
       const selectedUoM = this.plannerUoMs().find(uom => uom.UoMId === row.uomId)!;
       this.lines.push(new FormGroup({
@@ -783,11 +956,12 @@ export class RequisitionFormModalComponent implements OnInit {
         ItemName: new FormControl(row.itemName),
         SizeID: new FormControl<number | null>(row.sizeId),
         Size: new FormControl<string | null>(row.size),
-        Priority: new FormControl<number | null>(row.priority),
+        Priority: new FormControl(row.priority, { nonNullable: true }),
         UOMId: new FormControl(selectedUoM.UoMId),
         UOMName: new FormControl(selectedUoM.UoMName ?? ''),
         Quantity: new FormControl(row.quantity, [Validators.required, Validators.min(0.0001)]),
         RemainingQuantity: new FormControl<number | null>(null),
+        ProducedQuantity: new FormControl<number | null>(row.producedQuantity),
         TotalRequestedQuantity: new FormControl<number | null>(row.totalRequestedQuantity),
         TotalRemainingQuantity: new FormControl<number | null>(row.totalRemainingQuantity),
         StockQuantity: new FormControl(row.stockQuantity),
@@ -799,6 +973,7 @@ export class RequisitionFormModalComponent implements OnInit {
         IsActive: new FormControl(true),
       }));
     });
+
     this.syncHeaderLock();
     this.bulkDrafts.clear();
     this.bulkRows.set([]);
@@ -815,13 +990,12 @@ export class RequisitionFormModalComponent implements OnInit {
       priorities: this.commonService.GetPriorityList(),
       documentStatuses: this.commonService.GetDocumentStatusList(),
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ units, productTypes, documentStatuses, priorities }) => {
+      next: ({ units, productTypes, priorities, documentStatuses }) => {
         this.units.set(units);
         this.productTypes.set(productTypes);
         this.priorities.set(priorities);
         this.documentStatuses.set(documentStatuses);
         this.syncItemSearchEnabled();
-
         this.state.set('ready');
       },
       error: (error: HttpErrorResponse) => {
@@ -829,8 +1003,6 @@ export class RequisitionFormModalComponent implements OnInit {
       },
     });
   }
-
-
 
   private clearPlannerUoMs(): void {
     ++this.plannerUoMRequestId;
@@ -880,12 +1052,12 @@ export class RequisitionFormModalComponent implements OnInit {
     this.lineFormGroup.controls.ItemSearch.valueChanges
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => {
-        if (typeof value !== 'string') return;
+        if (value !== null && typeof value !== 'string') return;
         this.cancelItemQuantities();
         this.clearItemCount();
         this.lineFormGroup.patchValue({
           ItemId: '', ItemName: '', SizeID: null, Size: null,
-          StockQuantity: 0, SalesQuantity: 0,
+          StockQuantity: null, SalesQuantity: null,
         }, { emitEvent: false });
       });
   }
@@ -915,51 +1087,56 @@ export class RequisitionFormModalComponent implements OnInit {
     }
   }
 
-
   private clearItemCount(): void {
     this.itemCountSubscription?.unsubscribe();
     this.itemCountSubscription = undefined;
     this.itemCountLoading.set(false);
+    this.itemCountFailed.set(false);
     this.lineFormGroup.patchValue({
       Count: null,
       CountedRequisitions: {},
       TotalRequestedQuantity: null,
       TotalRemainingQuantity: null,
       RemainingQuantity: null,
+      ProducedQuantity: null,
     }, { emitEvent: false });
   }
 
   private loadItemCount(): void {
     this.clearItemCount();
     const itemId = Number(this.lineFormGroup.controls.ItemId.value);
-    const fromDate = this.formGroup.controls.StartDate.value;
-    const toDate = this.formGroup.controls.EndDate.value;
+    const { BusinessId, StartDate, EndDate } = this.formGroup.controls;
+    const fromDate = StartDate.value;
+    const toDate = EndDate.value;
     if (!this.canShowAddProduct || !this.hasSelectedLineProductType || itemId <= 0 || !fromDate || !toDate) return;
 
     this.itemCountLoading.set(true);
-    this.itemCountSubscription = this.requisitionService.GetItemList(
-      this.selectedUnitId,
-      String(itemId),
-      Number(this.formGroup.controls.BusinessId.value),
-      fromDate,
-      toDate,
-      this.selectedLineProductTypeId,
+    this.itemCountSubscription = this.requisitionService.GetItemMetrics(
+      [itemId], this.selectedUnitId, Number(BusinessId.value), fromDate, toDate,
     ).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.itemCountLoading.set(false)),
     ).subscribe({
-      next: items => {
-        const item = items.find(row => Number(row.Id) === itemId);
+      next: rows => {
+        const metrics = rows.find(row => row.ItemId === itemId);
+        if (!metrics) {
+          this.itemCountFailed.set(true);
+          this.toastr.error('No requisition metrics returned for this item.');
+          return;
+        }
         this.lineFormGroup.patchValue({
-          SalesQuantity: item?.SalesQuantity ?? 0,
-          Count: item?.Count ?? null,
-          CountedRequisitions: item?.CountedRequisitions ?? {},
-          TotalRequestedQuantity: item?.TotalRequestedQuantity ?? null,
-          TotalRemainingQuantity: item?.TotalRemainingQuantity ?? null,
-          RemainingQuantity: item?.RemainingQuantity ?? null,
+          Count: metrics.Count,
+          CountedRequisitions: metrics.CountedRequisitions,
+          TotalRequestedQuantity: metrics.TotalRequestedQuantity,
+          TotalRemainingQuantity: metrics.TotalRemainingQuantity,
+          RemainingQuantity: metrics.RemainingQuantity,
+          ProducedQuantity: metrics.ProducedQuantity,
         }, { emitEvent: false });
       },
-      error: () => this.toastr.error('Unable to load requisition metrics.'),
+      error: () => {
+        this.itemCountFailed.set(true);
+        this.toastr.error('Unable to load requisition metrics.');
+      },
     });
   }
 
@@ -967,37 +1144,74 @@ export class RequisitionFormModalComponent implements OnInit {
     this.itemQuantitiesSubscription?.unsubscribe();
     this.itemQuantitiesSubscription = undefined;
     this.itemQuantitiesLoading.set(false);
+    this.itemQuantitiesFailed.set(false);
   }
 
   private loadItemQuantities(itemId: number): void {
     this.cancelItemQuantities();
-    const endDate = this.formGroup.controls.EndDate.value;
-    const unitId = this.selectedUnitId;
-    const businessId = Number(this.formGroup.controls.BusinessId.value);
+    this.lineFormGroup.patchValue({ StockQuantity: null, SalesQuantity: null }, { emitEvent: false });
+
+    const { BusinessId, StartDate, EndDate } = this.formGroup.controls;
+    const fromDate = StartDate.value;
+    const toDate = EndDate.value;
+    if (!this.canShowAddProduct || itemId <= 0 || !fromDate || !toDate) return;
+
     this.itemQuantitiesLoading.set(true);
-    this.itemQuantitiesSubscription = this.commonService.GetLatestStockQty(endDate, unitId, businessId, null, itemId).pipe(
-      catchError(() => {
-        this.toastr.error('Unable to load Stock Quantity.');
-        return of(0);
-      }),
+    this.itemQuantitiesSubscription = this.requisitionService.GetSalesStockAssessment(
+      [itemId], this.selectedUnitId, Number(BusinessId.value), fromDate, toDate,
+    ).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.itemQuantitiesLoading.set(false)),
-    ).subscribe(stock => {
-      this.lineFormGroup.patchValue({
-        StockQuantity: Number(stock) || 0,
-      }, { emitEvent: false });
+    ).subscribe({
+      next: rows => {
+        const assessment = rows.find(row => row.ItemId === itemId);
+        if (!assessment) {
+          this.itemQuantitiesFailed.set(true);
+          this.toastr.error('No sales and stock assessment returned for this item.');
+          return;
+        }
+        this.lineFormGroup.patchValue({
+          StockQuantity: assessment.StockQuantity,
+          SalesQuantity: assessment.SalesQuantity,
+        }, { emitEvent: false });
+      },
+      error: () => {
+        this.itemQuantitiesFailed.set(true);
+        this.toastr.error('Unable to load sales and stock.');
+      },
     });
   }
 
+  retrySalesStockAssessment(): void {
+    this.loadItemQuantities(Number(this.lineFormGroup.controls.ItemId.value));
+  }
+
+  retryItemMetrics(): void {
+    this.loadItemCount();
+  }
 
   private resetLineInput(productTypeId: number | null = null): void {
     this.cancelItemQuantities();
     this.clearItemCount();
     this.lineFormGroup.reset({
-      ProductTypeId: productTypeId, ItemSearch: '', ItemId: '', ItemName: '',
-      SizeID: null, Size: null, Priority: null,
+      ProductTypeId: productTypeId,
+      ItemSearch: '',
+      ItemId: '',
+      ItemName: '',
+      SizeID: null,
+      Size: null,
+      Priority: 0,
       UOMId: this.plannerUoMs().length === 1 ? String(this.plannerUoMs()[0].UoMId) : '',
-      Quantity: '', StockQuantity: 0, SalesQuantity: 0, Count: null, Remarks: '',
+      Quantity: '',
+      StockQuantity: null,
+      SalesQuantity: null,
+      Count: null,
+      CountedRequisitions: {},
+      TotalRequestedQuantity: null,
+      TotalRemainingQuantity: null,
+      ProducedQuantity: null,
+      RemainingQuantity: null,
+      Remarks: '',
     }, { emitEvent: false });
     this.syncItemSearchEnabled();
     this.resetItemSearchState();
@@ -1015,6 +1229,7 @@ export class RequisitionFormModalComponent implements OnInit {
     this.submitted = true;
     this.formGroup.markAllAsTouched();
     if (this.formGroup.invalid || !this.canShowAddProduct || this.lines.length === 0) return;
+
     this.state.set('submitting');
     const value = this.formGroup.getRawValue();
     const enroll = Number(localStorage.getItem('Enroll'));
@@ -1033,26 +1248,28 @@ export class RequisitionFormModalComponent implements OnInit {
         ItemName: line.ItemName?.trim() ?? '', UOMId: Number(line.UOMId), Quantity: Number(line.Quantity),
         SizeID: line.SizeID ?? null,
         Size: line.Size ?? null,
-        Priority: line.Priority ?? null,
-        StockQuantity: Number(line.StockQuantity) || 0, SalesQuantity: Number(line.SalesQuantity) || 0,
+        Priority: line.Priority ?? 0,
+        StockQuantity: Number(line.StockQuantity) || 0,
+        SalesQuantity: Number(line.SalesQuantity) || 0,
         Remarks: line.Remarks?.trim() ?? '', DocStatusId: DocumentStatusId.Pending, IsActive: true,
       })),
       DeletedLineIds: [],
     };
+
     this.requisitionService.addData(requisitionData).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         if (response.Status) {
           this.toastr.success(response.Message);
           this.activeModal.close({ changed: true });
-        } else this.finishSubmissionFailure(response.Message || 'Unable to save the requisition.');
+        } else {
+          this.finishSubmissionFailure(response.Message || 'Unable to save the requisition.');
+        }
       },
       error: (error: HttpErrorResponse) => {
         this.finishSubmissionFailure(this.getErrorMessage(error, 'Something went wrong while saving the requisition.'));
       },
     });
   }
-
-
 
   private finishSubmissionFailure(message: string): void {
     this.state.set('failed');
@@ -1072,6 +1289,4 @@ export class RequisitionFormModalComponent implements OnInit {
     const message = error.error?.message ?? error.error?.Message;
     return typeof message === 'string' && message.trim() ? message : fallback;
   }
-
-
 }

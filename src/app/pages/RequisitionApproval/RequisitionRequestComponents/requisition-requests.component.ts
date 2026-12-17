@@ -13,7 +13,7 @@ import { IRequisitionRequestNotification } from 'src/app/core/model/RequisitionA
 import { RequisitionService } from 'src/app/core/services/Requisition/requisition.service';
 import { RequisitionApprovalService } from 'src/app/core/services/RequisitionApproval/requisition-approval.service';
 
-import { requisitionRemainingBadgeStyle, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
+import { requisitionRemainingBadgeStyle, requisitionRemainingDisplayValue, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
 
 interface HistoryBatch {
   request: IRequisitionLineHistory;
@@ -36,6 +36,7 @@ export class RequisitionRequestsComponent implements OnInit {
   readonly getDocStatusClass = getDocumentStatusClass;
 
     readonly requisitionRemainingBadgeStyle = requisitionRemainingBadgeStyle;
+    readonly requisitionRemainingDisplayValue = requisitionRemainingDisplayValue;
     readonly requisitionTotalRemainingBadgeStyle = requisitionTotalRemainingBadgeStyle;
     
   readonly lines = signal<IViewRequisitionLine[]>([]);
