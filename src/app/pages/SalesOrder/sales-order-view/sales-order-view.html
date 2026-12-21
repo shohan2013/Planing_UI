@@ -247,15 +247,15 @@
               <tr>
                 <th class="serial-column">#</th>
 
-                @for (column of visibleLineColumns(); track column.key) {
+                @for (column of visibleLineColumns(); track  column.Key) {
                   <th
-                    [class.type-column]="column.key === 'ProductType'"
-                    [class.size-column]="column.key === 'Size'"
-                    [class.uom-column]="column.key === 'Uom'"
-                    [class.quantity-column]="column.key === 'Quantity'"
-                    [class.priority-column]="column.key === 'PriorityName'"
+                    [class.type-column]=" column.Key === 'ProductType'"
+                    [class.size-column]=" column.Key === 'Size'"
+                    [class.uom-column]=" column.Key === 'Uom'"
+                    [class.quantity-column]=" column.Key === 'Quantity'"
+                    [class.priority-column]=" column.Key === 'PriorityName'"
                   >
-                    {{ column.label }}
+                    {{ column.DisplayName }}
                   </th>
                 }
               </tr>
@@ -266,31 +266,31 @@
                 <tr>
                   <td class="serial-column">{{ i + 1 }}</td>
 
-                  @for (column of visibleLineColumns(); track column.key) {
+                  @for (column of visibleLineColumns(); track  column.Key) {
                     <td
-                      [class.type-column]="column.key === 'ProductType'"
-                      [class.size-column]="column.key === 'Size'"
-                      [class.uom-column]="column.key === 'Uom'"
-                      [class.quantity-column]="column.key === 'Quantity'"
-                      [class.priority-column]="column.key === 'PriorityName'"
+                      [class.type-column]=" column.Key === 'ProductType'"
+                      [class.size-column]=" column.Key === 'Size'"
+                      [class.uom-column]=" column.Key === 'Uom'"
+                      [class.quantity-column]=" column.Key === 'Quantity'"
+                      [class.priority-column]=" column.Key === 'PriorityName'"
                     >
-                      @if (column.key === 'ProductName') {
+                      @if ( column.Key === 'ProductName') {
                         <div class="product-info">
                           <div class="product-icon">
                             <i class="fa-solid fa-box"></i>
                           </div>
 
                           <div class="product-text">
-                            <span>{{ row[column.key] ?? '-' }}</span>
+                            <span>{{ row[ column.Key] ?? '-' }}</span>
                             @if (row['ProductId']) {
                               <small class="product-id">Product ID : {{ row['ProductId'] }}</small>
                             }
                           </div>
                         </div>
-                      } @else if (column.key === 'Quantity') {
-                        <strong>{{ (quantityValue(row[column.key]) | number: '1.0-2') ?? '-' }}</strong>
+                      } @else if ( column.Key === 'Quantity') {
+                        <strong>{{ (quantityValue(row[ column.Key]) | number: '1.0-2') ?? '-' }}</strong>
                       } @else {
-                        {{ row[column.key] === '' ? '-' : (row[column.key] ?? '-') }}
+                        {{ row[ column.Key] === '' ? '-' : (row[ column.Key] ?? '-') }}
                       }
                     </td>
                   }

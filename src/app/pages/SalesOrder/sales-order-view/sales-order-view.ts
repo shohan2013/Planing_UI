@@ -13,8 +13,7 @@ import { DecimalPipe } from '@angular/common';
 import { Subject, takeUntil } from 'rxjs';
 import { IDeliveryOrder } from 'src/app/core/model/SalesOrder/sales-order-model';
 import { IDynamicResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
-import { SALES_ORDER_LINE_COLUMNS } from 'src/app/core/model/SalesOrder/dynamic-column-model';
-import { resolveDynamicColumns } from 'src/app/core/utils/resolve-dynamic-columns';
+ 
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
 import { DateTimePipe } from '../../../shared/pipes/date-time-pipe';
 
@@ -48,7 +47,7 @@ export class DeliveryOrderView implements OnChanges, OnDestroy {
   viewLinesError = signal(false);
 
   readonly visibleLineColumns = computed(() =>
-    resolveDynamicColumns(this.lineResult()?.Columns ?? [], SALES_ORDER_LINE_COLUMNS),
+    (this.lineResult()?.Columns ?? []).filter(column => !!column.DisplayName),
   );
 
   constructor(private deliveryOrderService: DeliveryOrderService) {}
