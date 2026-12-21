@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, Injector, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { Subject, catchError, debounceTime, map, of, switchMap } from 'rxjs';
@@ -46,6 +46,11 @@ export interface IMachineAvailabilityHost {
   readonly stepName: string | null;
   /** The plan's own saved job when editing a saved plan; never counts as a clash. */
   readonly excludeJobId: number | null;
+  /**
+   * The card is itself part of the plan (edit view): its slot counts for the plan's other
+   * cards, and it is re-checked against theirs whenever one changes.
+   */
+  readonly partOfPlan?: boolean;
   /** Display name of one machine, for the busy and schedule dialogs. */
   machineNameOf(machineId: number): string;
   /** User left the busy dialog with an action (runs once the dialog is fully hidden). */
@@ -72,6 +77,7 @@ export class MachineAvailability {
   private readonly machineSchedule = inject(MachineScheduleService);
   private readonly modalService = inject(NgbModal);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   /** Unsaved Planning Desk jobs; absent outside the planning views. */
   private readonly deskJobs = inject(DeskMachineJobsService, { optional: true });
 
@@ -93,16 +99,22 @@ export class MachineAvailability {
   private checkedKey = '';
   /** Result for `checkedKey` ('checking' while its request runs). */
   private result: { state: MachineAvailabilityState; jobs: IMachineJob[] } = { state: 'idle', jobs: [] };
+  /** The API's part of `result` (seeded slots: 'idle'), kept to re-combine with desk clashes. */
+  private apiResult: { state: MachineAvailabilityState; jobs: IMachineJob[] } = { state: 'idle', jobs: [] };
   /** Key of the slot currently in the inputs (may be mid-edit). */
   private editingKey = '';
   /** The slot last sent for checking; the busy dialog describes this one. */
-  private slot: IMachineSlot | null = null;
+  private get slot(): IMachineSlot | null {
+    return untracked(this.checkedSlot);
+  }
+  private readonly checkedSlot = signal<IMachineSlot | null>(null);
   private busyModal: NgbModalRef | null = null;
   private scheduleModal: NgbModalRef | null = null;
 
   /** Starts listening for slots; call once from the host's ngOnInit. */
   attach(host: IMachineAvailabilityHost): void {
     this.host = host;
+    if (host.partOfPlan) this.followPlan();
 
     this.slotToCheck
       .pipe(
@@ -131,19 +143,9 @@ export class MachineAvailability {
         // Skip answers for a slot that is no longer the one checked.
         if (!response || this.slotKey(response.slot) !== this.checkedKey) return;
         // Unsaved desk steps are known locally, so they are checked even if the API failed.
-        const deskClashes = this.deskJobs?.overlappingJobs(
-          response.slot.machineIds,
-          response.slot.startDate,
-          response.slot.endDate,
-          this.selfRef,
-        ) ?? [];
-        const clashes = this.withMachine([...(response.jobs ?? []), ...deskClashes], response.slot.machineIds);
-
-        this.result =
-          clashes.length > 0
-            ? { state: 'busy', jobs: clashes }
-            : // Could not check: say so, but don't block the user.
-              { state: response.jobs === null ? 'error' : 'free', jobs: [] };
+        // Could not check: say so, but don't block the user.
+        this.apiResult = { state: response.jobs === null ? 'error' : 'free', jobs: response.jobs ?? [] };
+        this.result = this.combine(response.slot, this.deskClashes(response.slot));
 
         // Mid-edit to another value: keep 'pending'; the result shows if the edit returns.
         if (this.editingKey !== this.checkedKey) return;
@@ -153,11 +155,61 @@ export class MachineAvailability {
       });
   }
 
+  /** Unsaved or edited desk steps that overlap the slot. */
+  private deskClashes(slot: IMachineSlot): IMachineJob[] {
+    return this.deskJobs?.overlappingJobs(slot.machineIds, slot.startDate, slot.endDate, this.selfRef) ?? [];
+  }
+
+  /** The API's answer plus desk clashes: busy if either has any. */
+  private combine(slot: IMachineSlot, deskClashes: IMachineJob[]): typeof this.result {
+    const clashes = this.withMachine([...this.apiResult.jobs, ...deskClashes], slot.machineIds);
+    return clashes.length ? { state: 'busy', jobs: clashes } : { state: this.apiResult.state, jobs: [] };
+  }
+
+  /** Shares this card's slot with the plan's other cards and re-checks it when theirs change. */
+  private followPlan(): void {
+    this.shareSlot();
+    this.destroyRef.onDestroy(() => this.deskJobs?.removeCard(this.selfRef));
+    if (!this.enabled) return;
+
+    effect(
+      () => {
+        const slot = this.checkedSlot();
+        if (!slot) return;
+        const deskClashes = this.deskClashes(slot);
+        untracked(() => this.onPlanChanged(slot, deskClashes));
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /** No dialog here: only the card the user is editing opens it. */
+  private onPlanChanged(slot: IMachineSlot, deskClashes: IMachineJob[]): void {
+    if (this.result.state === 'checking') return; // its answer will include the desk
+    const wasBusy = this.result.state === 'busy';
+    this.result = this.combine(slot, deskClashes);
+    if (this.editingKey !== this.checkedKey) return;
+    this.showResult();
+    if (wasBusy !== (this.result.state === 'busy')) this.host.onChecked?.();
+  }
+
+  private shareSlot(): void {
+    if (!this.host?.partOfPlan) return;
+    this.deskJobs?.setCard({
+      ...this.selfRef,
+      stepName: this.host.stepName,
+      machineIds: this.slot?.machineIds ?? [],
+      startDate: this.slot?.startDate ?? null,
+      endDate: this.slot?.endDate ?? null,
+    });
+  }
+
   /** Takes `slot` as already known (e.g. a saved or already-checked slot) without checking it. */
   seed(slot: IMachineSlot | null): void {
     this.checkedKey = this.editingKey = this.slotKey(slot);
-    this.slot = slot;
-    this.result = { state: 'idle', jobs: [] };
+    this.checkedSlot.set(slot);
+    this.apiResult = this.result = { state: 'idle', jobs: [] };
+    this.shareSlot();
     this.showResult();
   }
 
@@ -190,7 +242,9 @@ export class MachineAvailability {
       return;
     }
     this.checkedKey = key;
-    this.slot = slot;
+    this.checkedSlot.set(slot);
+    this.apiResult = { state: 'idle', jobs: [] };
+    this.shareSlot();
     this.result = { state: slot ? 'checking' : 'idle', jobs: [] };
     this.showResult();
     this.slotToCheck.next(slot); // null cancels a request still running
@@ -272,6 +326,7 @@ export class MachineAvailability {
       slotEnd: slot?.endDate ?? null,
       excludeJobId: this.host.excludeJobId,
       hiddenJobIds: [...(this.deskJobs?.savedJobIds() ?? [])],
+      describeJob: this.deskJobs ? (job) => this.deskJobs!.describeSavedJob(job) : undefined,
       deskJobs: machineIds.flatMap((id) => this.deskJobs?.jobsOnMachine(id, this.selfRef) ?? []),
     });
 

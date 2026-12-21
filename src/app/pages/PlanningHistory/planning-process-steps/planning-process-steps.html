@@ -44,6 +44,7 @@
         [machineOptions]="machinesForStep(step.Id)"
         [initialValue]="initialValueFor(step.Id)"
         [excludeJobId]="savedJobIdFor(step.Id)"
+        [partOfPlan]="true"
         (formValueChange)="onFormChange($event, step.Id)"
         (availabilityChange)="stepAvailabilityChange.emit({ stepId: step.Id, state: $event })"
       ></app-process-step-from>
@@ -64,26 +65,19 @@
        it into view alongside the newly added card, no floating/pinned
        positioning needed. Kept outside the cdkDropList so CDK doesn't treat
        it as a manageable drag item and shove it around during reordering. -->
-  <div class="pps-add-panel">
-    <label class="pps-add-label">Add Process Step</label>
-
-    <select class="form-select form-select-sm" [(ngModel)]="newStepId">
-      <option [ngValue]="null">Select a process…</option>
-      @for (step of availableStepsToAdd; track step.Id) {
-      <option [ngValue]="step.Id">{{ step.Name }}</option>
-      }
-    </select>
-
-    <button
-      type="button"
-      class="btn btn-outline-success btn-sm pps-add-btn"
-      [disabled]="newStepId === null"
-      (click)="addStep()"
-    >
-      <i class="fa-solid fa-plus"></i>
-      Add
-    </button>
-  </div>
+  @if (availableStepsToAdd.length) {
+  <select
+    #addSelect
+    class="form-select form-select-sm pps-add-select"
+    aria-label="Add process step"
+    (change)="addStep(+addSelect.value); addSelect.value = ''"
+  >
+    <option value="">+ Add process…</option>
+    @for (step of availableStepsToAdd; track step.Id) {
+    <option [value]="step.Id">{{ step.Name }}</option>
+    }
+  </select>
+  }
 </div>
 
 @if (activeSteps.length === 0) {
