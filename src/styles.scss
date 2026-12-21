@@ -1120,6 +1120,14 @@ ngb-typeahead-window .dropdown-item.active {
   }
 }
 
+/*==========================================NG-SELECT appendTo="body"===============================
+  When a panel opens upwards, ng-select sets its bottom offset from the bottom of <body>.
+  That is only correct if <body> is the panel's containing block; otherwise the panel is
+  off by (body height - viewport height). */
+body {
+  position: relative;
+}
+
 /*==========================================RECIPE VERSION DROPDOWN================================
   item-planning-fields appends its Recipe Version ng-select panel to <body> so the
   modal's scroll container (planning-edit-view) no longer clips it; ng-select copies
