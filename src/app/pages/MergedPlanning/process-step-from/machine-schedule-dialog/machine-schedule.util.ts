@@ -334,13 +334,16 @@ export function buildTimeline(
         `${machine}${j.job.JobNo} · ${j.job.ProductName} (${qty})`,
         `${machine}${j.job.JobNo} · ${j.job.ProductName} · Qty ${qty}`,
       );
-      if (slot && j.conflictMs > 0)
-        push(
-          'conflict',
-          { start: Math.max(slot.start, j.start), end: Math.min(slot.end, j.end) },
-          undefined,
-          'Conflict with your slot',
-        );
+    }
+    // Conflicts after every job, so a later job (e.g. this step's own saved job) can't cover them.
+    for (const j of jobs) {
+      if (!slot || j.conflictMs <= 0) continue;
+      push(
+        'conflict',
+        { start: Math.max(slot.start, j.start), end: Math.min(slot.end, j.end) },
+        undefined,
+        'Conflict with your slot',
+      );
     }
     if (suggestion)
       push('suggested', suggestion, 'Suggested', 'Earliest free slot that fits');

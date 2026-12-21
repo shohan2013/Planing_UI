@@ -129,7 +129,7 @@ export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
           console.log(data);
           this.header.set(data.Header);
           this.lines.set(data.Lines);
-          this.deskMachineJobs.setLines(data.Lines);
+          this.deskMachineJobs.setLines(data.Lines, data.Header?.PPNO ?? null);
           this.loadProductionSteps();
           this.loadMachinesForSavedSteps();
           this.loadRecipes();

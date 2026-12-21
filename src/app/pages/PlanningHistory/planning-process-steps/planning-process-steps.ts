@@ -11,7 +11,6 @@ import {
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -36,7 +35,7 @@ import { MachineAvailabilityState } from '../../MergedPlanning/process-step-from
 @Component({
   selector: 'app-planning-process-steps',
   standalone: true,
-  imports: [FormsModule, ProcessStepFrom, DragDropModule],
+  imports: [ProcessStepFrom, DragDropModule],
   templateUrl: './planning-process-steps.html',
   styleUrl: './planning-process-steps.scss',
 })
@@ -61,7 +60,6 @@ export class PlanningProcessSteps implements OnChanges {
   @ViewChild('cardsContainer') cardsContainer?: ElementRef<HTMLDivElement>;
 
   activeStepIds = signal<number[]>([]);
-  newStepId: number | null = null;
 
   constructor(
     public processStepStateService: ProcessStepStateService,
@@ -151,14 +149,14 @@ export class PlanningProcessSteps implements OnChanges {
     return this.initialValueFor(stepId) !== null;
   }
 
-  addStep(): void {
-    if (this.newStepId === null) return;
+  /** Adds the process picked in the dropdown as a new card. */
+  addStep(stepId: number): void {
+    if (!stepId) return;
 
-    this.stepAdded.emit(this.newStepId);
+    this.stepAdded.emit(stepId);
     this.activeStepIds.update((ids) =>
-      ids.includes(this.newStepId!) ? ids : [...ids, this.newStepId!],
+      ids.includes(stepId) ? ids : [...ids, stepId],
     );
-    this.newStepId = null;
 
     // New cards are appended at the end of the horizontally-scrolling row —
     // bring the just-added one into view instead of leaving the user to
