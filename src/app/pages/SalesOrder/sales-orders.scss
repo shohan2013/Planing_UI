@@ -3,8 +3,20 @@
 }
 
 .custom-table {
+  --col-count: 0;
+  --col-min: 130px;
   width: 100%;
+  /* Grows with the number of backend columns; the wrapper scrolls instead of squeezing cells. */
+  min-width: calc(var(--col-count) * var(--col-min) + 110px);
   table-layout: fixed;
+}
+
+/* Loading / empty row spans all dynamic columns and stays centered. */
+.custom-table td.g-empty-cell {
+  white-space: normal;
+  overflow: visible;
+  text-align: center;
+  vertical-align: middle;
 }
 
 .custom-table th,

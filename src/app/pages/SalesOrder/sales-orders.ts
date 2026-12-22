@@ -82,6 +82,8 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
 
   readonly columns = signal<IDynamicResponseColumn[]>([]);
   readonly visibleColumns = computed(() => this.columns().filter(column => !!column.DisplayName));
+  /** Checkbox column + dynamic backend columns + action column. */
+  readonly tableColspan = computed(() => this.visibleColumns().length + 2);
 
 
   selectedDeliveryOrders = signal<IDeliveryOrder[]>([]);
