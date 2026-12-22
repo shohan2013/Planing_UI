@@ -107,6 +107,8 @@ export const GlobalConstant = {
     AcceptProcess: 'Common/AcceptProcess',
     RejectProcess: 'Common/RejectProcess',
 
+    GetCustomerList: 'Common/GetCustomerList',
+
     //== Glass
 
     GetCOFThickness: 'Common/GetCOFThickness',

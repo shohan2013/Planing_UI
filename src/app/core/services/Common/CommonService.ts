@@ -274,6 +274,12 @@ export class CommonService {
 
 
 
+  GetCustomerList(unitId: number, searchText: string): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCustomerList}?unitId=${unitId}&searchText=${encodeURIComponent(searchText)}`,
+    );
+  }
+
   //== Glass
 
   GetCOFThickness(): Observable<IDropdownBind[]> {
