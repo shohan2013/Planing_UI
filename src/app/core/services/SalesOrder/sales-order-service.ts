@@ -65,14 +65,20 @@ export class DeliveryOrderService {
 
 
 
-    GetDynamicDODataTest( request: ServerQueryRequest, unitId: number, businessId: number, workTypeId: number, ): Observable<IDynamicPaginatedResponseSet> {
+    GetDynamicDODataTest(request: ServerQueryRequest, unitId: number, businessId: number, workTypeId: number, thicknessId: number = 0, colorId: number = 0, tempItemId: number = 0, startDate: string = '', endDate: string = '', customerIds: number[] = []): Observable<IDynamicPaginatedResponseSet> {
       const params = new HttpParams()
         .set('GlobalSearch', request.globalSearch ?? '')
         .set('PageIndex', request.page)
         .set('PageSize', request.pageSize)
         .set('UnitId', unitId)
         .set('BusinessId', businessId)
-        .set('WorkTypeId', workTypeId);
+        .set('WorkTypeId', workTypeId)
+        .set('ThicknessId', thicknessId)
+        .set('ColorId', colorId)
+        .set('TempItemId', tempItemId)
+        .set('StartDate', startDate)
+        .set('EndDate', endDate)
+        .set('CustomerIdsJson', JSON.stringify(customerIds));
 
       return this.http.get<IDynamicPaginatedResponseSet>(
         `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetDynamicDODataTest}`,

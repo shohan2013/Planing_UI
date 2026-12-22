@@ -79,7 +79,6 @@
       </div>
     </div>
 
-
     @if (selectedWorkTypeCode === 'COF') {
     <div class="row g-3 mb-3">
       <div class="col">
@@ -104,47 +103,102 @@
 
       <div class="col">
         <label class="form-label">Thickness</label>
-        <div class="input-group">
-          <select class="form-select" [(ngModel)]="selectedThicknessId">
-            <option [ngValue]="0">--All Thickness--</option>
-            @for (thickness of thicknesses(); track thickness.Id) {
-            <option [ngValue]="thickness.Id">{{ thickness.Name }}</option>
-            }
-          </select>
-        </div>
+        <ng-select
+          [items]="thicknesses()"
+          bindLabel="Name"
+          bindValue="Id"
+          [(ngModel)]="selectedThicknessId"
+          placeholder="All Thickness"
+          [searchable]="true"
+          [clearable]="true"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
       </div>
 
       <div class="col">
         <label class="form-label">Color</label>
-        <div class="input-group">
-          <select class="form-select" [(ngModel)]="selectedColorId">
-            <option [ngValue]="0">--All Colors--</option>
-            @for (color of colors(); track color.Id) {
-            <option [ngValue]="color.Id">{{ color.Name }}</option>
-            }
-          </select>
-        </div>
+        <ng-select
+          [items]="colors()"
+          bindLabel="Name"
+          bindValue="Id"
+          [(ngModel)]="selectedColorId"
+          placeholder="All Colors"
+          [searchable]="true"
+          [clearable]="true"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
       </div>
 
       <div class="col">
-        <label class="form-label">Category</label>
-        <div class="input-group">
-          <select class="form-select" [(ngModel)]="selectedTempItemId">
-            <option [ngValue]="0">--All Categories--</option>
-            @for (item of tempItems(); track item.Id) {
-            <option [ngValue]="item.Id">{{ item.Name }}</option>
-            }
-          </select>
-        </div>
+        <label class="form-label">Item Category</label>
+        <ng-select
+          [items]="tempItems()"
+          bindLabel="Name"
+          bindValue="Id"
+          [(ngModel)]="selectedTempItemId"
+          placeholder="All Categories"
+          [searchable]="true"
+          [clearable]="true"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
       </div>
     </div>
-    }
 
+    <div class="row g-3 mb-3 align-items-end">
+      <div class="col-lg-6 col-md-8">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <label class="form-label mb-0">Customers</label>
+          <span class="text-muted text-nowrap">
+            {{ selectedCustomers().length }} selected
+          </span>
+        </div>
 
+        <ng-select
+          [items]="customerOptions()"
+          bindLabel="Name"
+          [ngModel]="selectedCustomers()"
+          (ngModelChange)="onCustomerSelectionChange($event)"
+          [typeahead]="customerSearch$"
+          [minTermLength]="2"
+          [loading]="customerSearchLoading()"
+          [multiple]="true"
+          [closeOnSelect]="false"
+          [hideSelected]="true"
+          [searchable]="true"
+          [clearable]="true"
+          [disabled]="!selectedUnitId"
+          placeholder="Search Customers by ID or Name"
+          typeToSearchText="Enter at least 2 characters"
+          notFoundText="No matching customers"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
+      </div>
 
+      <div class="col d-flex justify-content-end gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          (click)="clearCOFFilters()"
+        >
+          <i class="fa-solid fa-eraser me-1"></i>
+          Clear
+        </button>
 
-
-    @if (error()) {
+        <button
+          type="button"
+          class="btn btn-success"
+          (click)="applyCOFFilters()"
+        >
+          <i class="fa-solid fa-filter me-1"></i>
+          Apply
+        </button>
+      </div>
+    </div>
+    } @if (error()) {
     <div
       class="alert alert-danger d-flex justify-content-between align-items-center"
     >
@@ -202,8 +256,8 @@
           <tr>
             <!-- <td colspan="10" class="text-center py-4"> -->
             <td
-              [attr.colspan]="tableColspan()"
-              class="text-center py-5 g-empty-cell"
+              [attr.colspan]="visibleColumns().length + 2"
+              class="text-center py-5"
             >
               <i class="fas fa-folder-open fa-4x text-secondary mb-3"></i>
               <br />
@@ -221,21 +275,20 @@
               />
             </td>
 
-
-
             @for (column of visibleColumns(); track column.Key) {
             <td>
               @if (isDateColumn(column.SqlType)) {
               <div class="g-truncate" [title]="item[column.Key] | dateTime">
                 {{ item[column.Key] | dateTime }}
               </div>
-              } @else if (column.Key === 'CustomerName') {
-              <div class="g-truncate" [title]="item[column.Key]">
-                {{ item[column.Key] }}
+              } @else if (isTextColumn(column.SqlType)) {
+              <div
+                class="g-scrollable-text md"
+                [title]="item[column.Key] || ''"
+              >
+                {{ item[column.Key] || '-' }}
               </div>
-              } @else {
-                {{ item[column.Key] }}
-              }
+              } @else { {{ item[column.Key] }} }
             </td>
             }
 

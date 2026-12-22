@@ -67,7 +67,7 @@ export abstract class ServerSideFilteredPaginatedComponent<
     // 3. Debounce and Execute HTTP Fetch automatically when state changes
     requestState$
       .pipe(
-        debounceTime(300), // Wait 300ms after user stops typing
+        debounceTime(500), // Wait 500ms after user stops typing
         tap(() => {
           this.isLoading.set(true);
           this.error.set(null);

@@ -9,9 +9,10 @@ import {
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { HttpErrorResponse } from '@angular/common/http';
-import { finalize, Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
+import { finalize, Observable, Subject, takeUntil, tap, NEVER, of, debounceTime, switchMap, catchError } from 'rxjs';
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
 import { ServerQueryRequest,} from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
 import { IUnit } from 'src/app/core/model/Common/Unit/Unit';
@@ -38,6 +39,7 @@ import { DynamicCellValue, IDynamicResponseColumn, IDynamicPaginatedResponseSet 
   standalone: true,
   imports: [
     FormsModule,
+    NgSelectModule,
     DateTimePipe,
     PaginationComponent,
     DeliveryOrdersCart,
@@ -68,11 +70,37 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   colors = signal<IDropdownBind[]>([]);
   tempItems = signal<IDropdownBind[]>([]);
 
-  selectedThicknessId = 0;
-  selectedColorId = 0;
-  selectedTempItemId = 0;
+  selectedThicknessId: number | null = null;
+  selectedColorId: number | null = null;
+  selectedTempItemId: number | null = null;
   startDate = '';
   endDate = '';
+
+  private appliedCOFFilters = {
+    thicknessId: 0,
+    colorId: 0,
+    tempItemId: 0,
+    startDate: '',
+    endDate: '',
+    customerIds: [] as number[],
+  };
+
+  // Customer search
+  customerResults = signal<IDropdownBind[]>([]);
+  selectedCustomers = signal<IDropdownBind[]>([]);
+  customerSearchLoading = signal(false);
+  readonly customerSearch$ = new Subject<string>();
+  private readonly customerSearchCancel$ = new Subject<void>();
+
+  readonly customerOptions = computed(() => {
+    const customers = new Map<number, IDropdownBind>();
+    this.selectedCustomers().forEach(customer => customers.set(customer.Id, customer));
+    this.customerResults().forEach(customer => customers.set(customer.Id, customer));
+    return [...customers.values()];
+  });
+
+  readonly selectedCustomerIds = computed(() => this.selectedCustomers().map(customer => customer.Id));
+
 
 
   /** True once the Unit list has loaded (or failed); the table waits for it. */
@@ -112,6 +140,7 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   }
 
   ngOnInit(): void {
+    this.initializeCustomerSearch();
     this.GetWorkTypes();
     this.GetUnitList();
   }
@@ -139,6 +168,12 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
         Number(this.selectedUnitId),
         Number(this.selectedBusinessId),
         this.selectedWorkTypeId,
+        this.appliedCOFFilters.thicknessId,
+        this.appliedCOFFilters.colorId,
+        this.appliedCOFFilters.tempItemId,
+        this.appliedCOFFilters.startDate,
+        this.appliedCOFFilters.endDate,
+        this.appliedCOFFilters.customerIds,
       )
       .pipe(
         takeUntil(this.workTypeChange$),
@@ -152,6 +187,8 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   onUnitFilterChange(): void {
     //console.log(this.selectedUnitId);
     this.selectedBusinessId = 0;
+    this.resetCustomerFilter();
+    this.appliedCOFFilters.customerIds = [];
     this.GetBusinessList();
     this.currentPage.set(1);
     this.retry();
@@ -217,6 +254,81 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
       });
   }
 
+
+
+
+  private initializeCustomerSearch(): void {
+    this.customerSearch$
+      .pipe(
+        tap(() => {
+          this.customerSearchCancel$.next();
+          this.customerResults.set([]);
+        }),
+        debounceTime(400),
+        switchMap(term => {
+          const searchText = term?.trim() ?? '';
+
+          if (this.selectedWorkTypeCode !== 'COF' || !this.selectedUnitId || searchText.length < 2) {
+            return of([]);
+          }
+
+          this.customerSearchLoading.set(true);
+
+          return this.commonService.GetCustomerList(Number(this.selectedUnitId), searchText)
+            .pipe(
+              takeUntil(this.customerSearchCancel$),
+              catchError(() => {
+                this.toaster.error('Unable to search customers.');
+                return of([]);
+              }),
+              finalize(() => this.customerSearchLoading.set(false)),
+            );
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe(customers => this.customerResults.set(customers ?? []));
+  }
+
+
+
+  onCustomerSelectionChange(customers: IDropdownBind[] | null): void {
+    this.selectedCustomers.set(customers ?? []);
+  }
+
+  private resetCustomerFilter(): void {
+    this.customerSearchCancel$.next();
+    this.customerSearch$.next('');
+    this.customerResults.set([]);
+    this.selectedCustomers.set([]);
+    this.customerSearchLoading.set(false);
+  }
+
+  applyCOFFilters(): void {
+    if (this.startDate && this.endDate && this.startDate > this.endDate) {
+      this.toaster.error('Start Date cannot be after End Date.');
+      return;
+    }
+
+    this.appliedCOFFilters = {
+      thicknessId: this.selectedThicknessId ?? 0,
+      colorId: this.selectedColorId ?? 0,
+      tempItemId: this.selectedTempItemId ?? 0,
+      startDate: this.startDate,
+      endDate: this.endDate,
+      customerIds: this.selectedCustomerIds(),
+    };
+
+    this.currentPage.set(1);
+    this.retry();
+  }
+
+  clearCOFFilters(): void {
+    this.selectedThicknessId = null;
+    this.selectedColorId = null;
+    this.selectedTempItemId = null;
+    this.resetCustomerFilter();
+  }
+
   private loadCOFFilters(): void {
     if (this.selectedWorkTypeCode === 'COF') {
       this.GetCOFThickness();
@@ -226,11 +338,18 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   }
 
   private resetCOFFilters(): void {
-    this.selectedThicknessId = 0;
-    this.selectedColorId = 0;
-    this.selectedTempItemId = 0;
+    this.clearCOFFilters();
     this.startDate = '';
     this.endDate = '';
+
+    this.appliedCOFFilters = {
+      thicknessId: 0,
+      colorId: 0,
+      tempItemId: 0,
+      startDate: '',
+      endDate: '',
+      customerIds: [],
+    };
 
     this.thicknesses.set([]);
     this.colors.set([]);
@@ -473,6 +592,11 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
     return ['date', 'datetime', 'datetime2', 'smalldatetime', 'datetimeoffset'].includes(type);
   }
 
+  isTextColumn(sqlType: string): boolean {
+    const type = sqlType.split('(')[0].toLowerCase();
+    return ['char', 'varchar', 'nchar', 'nvarchar', 'text', 'ntext'].includes(type);
+  }
+
   openView(row: Record<string, DynamicCellValue>): void {
     if (this.viewModalRef) return;
 
@@ -692,8 +816,11 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
     this.workTypeChange$.next();
     this.workTypeChange$.complete();
     this.mergePolicyRequest$.complete();
-
     this.destroy$.next();
     this.destroy$.complete();
+
+    this.customerSearchCancel$.next();
+    this.customerSearchCancel$.complete();
+    this.customerSearch$.complete();
   }
 }
