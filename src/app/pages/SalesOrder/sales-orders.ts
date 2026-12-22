@@ -4,18 +4,18 @@ import {
   OnInit,
   output,
   signal,
+  computed,
   ChangeDetectorRef,
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { HttpErrorResponse } from '@angular/common/http';
 import { finalize, Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
-import {
-  ServerQueryRequest,
-  ServerQueryResponse,
-} from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
+import { ServerQueryRequest,} from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
 import { IUnit } from 'src/app/core/model/Common/Unit/Unit';
+import { IDropdownBind } from 'src/app/core/model/Common/dropdown-bind';
 import {
   IDeliveryOrder,
   IMergeDeliveryOrderRequest,
@@ -31,6 +31,8 @@ import { DeliveryOrderView } from './sales-order-view/sales-order-view';
 import { MergePreview } from './sales-order-cart/merge-preview/merge-preview';
 import { ToastrService } from 'ngx-toastr';
 
+import { DynamicCellValue, IDynamicResponseColumn, IDynamicPaginatedResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
+
 @Component({
   selector: 'app-delivery-orders',
   standalone: true,
@@ -39,14 +41,12 @@ import { ToastrService } from 'ngx-toastr';
     DateTimePipe,
     PaginationComponent,
     DeliveryOrdersCart,
-    DeliveryOrderView,
     MergePreview,
   ],
   templateUrl: './sales-orders.html',
   styleUrl: './sales-orders.scss',
 })
-export class DeliveryOrders
-  extends ServerSideFilteredPaginatedComponent<IDeliveryOrder>
+export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<string, DynamicCellValue>>
   implements OnInit, OnDestroy
 {
   /** Fired after a merge succeeds; the Planning landing moves to the PLANNING tab. */
@@ -57,17 +57,36 @@ export class DeliveryOrders
   units: IUnit[];
   businesses: IBusiness[];
   workTypes: { Id: number; Code: string; Name: string }[] = [];
+
   selectedWorkTypeId = 0;
   selectedUnitId: Number = 0;
   selectedBusinessId: Number = 0;
+
+
+  // Glass COF filters
+  thicknesses = signal<IDropdownBind[]>([]);
+  colors = signal<IDropdownBind[]>([]);
+  tempItems = signal<IDropdownBind[]>([]);
+
+  selectedThicknessId = 0;
+  selectedColorId = 0;
+  selectedTempItemId = 0;
+  startDate = '';
+  endDate = '';
+
+
   /** True once the Unit list has loaded (or failed); the table waits for it. */
   private unitsLoaded = false;
   /** Zoneless: plain fields set from HTTP need an explicit re-render. */
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly columns = signal<IDynamicResponseColumn[]>([]);
+  readonly visibleColumns = computed(() => this.columns().filter(column => !!column.DisplayName));
+
+
   selectedDeliveryOrders = signal<IDeliveryOrder[]>([]);
   cartOpen = signal(false);
-  viewOpen = signal(false);
-  OrderForView = signal<IDeliveryOrder | null>(null);
+  private viewModalRef: NgbModalRef | null = null;
 
   // Merge policies for the cart's Unit + Business + Work Type
   mergePolicies = signal<IMergePolicy[]>([]);
@@ -85,6 +104,7 @@ export class DeliveryOrders
     private deliveryOrderService: DeliveryOrderService,
     private commonService: CommonService,
     private toaster: ToastrService,
+    private modalService: NgbModal,
   ) {
     super();
   }
@@ -94,16 +114,15 @@ export class DeliveryOrders
     this.GetUnitList();
   }
 
-  protected override fetchData(
-    request: ServerQueryRequest,
-  ): Observable<ServerQueryResponse<IDeliveryOrder>> {
-    // Wait for the Unit list: GetUnitList() calls retry(), which replaces this.
+  protected override fetchData(request: ServerQueryRequest): Observable<IDynamicPaginatedResponseSet> {
     if (!this.unitsLoaded) {
       return NEVER;
     }
-    // No unit available: nothing to show, so skip the API call.
+
     if (!this.selectedUnitId) {
+      this.columns.set([]);
       return of({
+        Columns: [],
         Data: [],
         Total: 0,
         Page: request.page,
@@ -111,17 +130,20 @@ export class DeliveryOrders
         TotalPages: 0,
       });
     }
+
     return this.deliveryOrderService
-      .GetDeliverOrders(
+      .GetDynamicDODataTest(
         request,
-        this.selectedUnitId,
-        this.selectedBusinessId,
+        Number(this.selectedUnitId),
+        Number(this.selectedBusinessId),
         this.selectedWorkTypeId,
       )
-
       .pipe(
-        takeUntil(this.workTypeChange$), // Cancel any ongoing requests if work type changes
-        tap((response) => console.log(`Delivery Orders Response`, response)),
+        takeUntil(this.workTypeChange$),
+        tap((response) => {
+          this.columns.set(response.Columns);
+          console.log('Delivery Orders Response', response);
+        }),
       );
   }
 
@@ -140,13 +162,14 @@ export class DeliveryOrders
 
   onWorkTypeFilterChange(): void {
     this.workTypeChange$.next();
+    this.resetCOFFilters();
+    this.loadCOFFilters();
     this.isLoading.set(true);
     this.error.set(null);
 
     this.selectedDeliveryOrders.set([]);
     this.cartOpen.set(false);
-    this.OrderForView.set(null);
-    this.viewOpen.set(false);
+    this.closeView();
     this.resetMergePolicies();
 
     this.currentPage.set(1);
@@ -160,9 +183,60 @@ export class DeliveryOrders
       .subscribe((data) => {
         //console.log('Work Types:', data);
         this.workTypes = data;
-        this.selectedWorkTypeId = data[0].Id;
+        this.selectedWorkTypeId = data[0]?.Id ?? 0;
+        this.loadCOFFilters();
+        this.cdr.markForCheck();
       });
   }
+  GetCOFThickness(): void {
+    this.commonService.GetCOFThickness()
+      .pipe(takeUntil(this.workTypeChange$), takeUntil(this.destroy$))
+      .subscribe({
+        next: data => this.thicknesses.set(data),
+        error: () => this.toaster.error('Unable to load thicknesses.'),
+      });
+  }
+
+  GetCOFColor(): void {
+    this.commonService.GetCOFColor()
+      .pipe(takeUntil(this.workTypeChange$), takeUntil(this.destroy$))
+      .subscribe({
+        next: data => this.colors.set(data),
+        error: () => this.toaster.error('Unable to load colors.'),
+      });
+  }
+
+  GetCOFTempItem(): void {
+    this.commonService.GetCOFTempItem()
+      .pipe(takeUntil(this.workTypeChange$), takeUntil(this.destroy$))
+      .subscribe({
+        next: data => this.tempItems.set(data),
+        error: () => this.toaster.error('Unable to load categories.'),
+      });
+  }
+
+  private loadCOFFilters(): void {
+    if (this.selectedWorkTypeCode === 'COF') {
+      this.GetCOFThickness();
+      this.GetCOFColor();
+      this.GetCOFTempItem();
+    }
+  }
+
+  private resetCOFFilters(): void {
+    this.selectedThicknessId = 0;
+    this.selectedColorId = 0;
+    this.selectedTempItemId = 0;
+    this.startDate = '';
+    this.endDate = '';
+
+    this.thicknesses.set([]);
+    this.colors.set([]);
+    this.tempItems.set([]);
+  }
+
+
+
 
   GetBusinessList(): void {
     // Businesses belong to a unit: no unit, no call.
@@ -221,7 +295,8 @@ export class DeliveryOrders
     );
   }
 
-  toggleSelection(item: IDeliveryOrder, event: Event): void {
+  toggleSelection(row: Record<string, DynamicCellValue>, event: Event): void {
+    const item = this.toDeliveryOrder(row);
     const checkbox = event.target as HTMLInputElement;
     const isChecked = checkbox.checked;
 
@@ -253,7 +328,7 @@ export class DeliveryOrders
 
   toggleAll(event: Event): void {
     const checkbox = event.target as HTMLInputElement;
-    const currentPageItems = this.paginatedItems();
+    const currentPageItems = this.paginatedItems().map(row => this.toDeliveryOrder(row));
     const currentSelection = this.selectedDeliveryOrders();
 
     if (checkbox.checked) {
@@ -377,13 +452,51 @@ export class DeliveryOrders
     );
   }
 
-  openView(order: IDeliveryOrder): void {
-    this.OrderForView.set(order);
-    this.viewOpen.set(true);
+
+  private toDeliveryOrder(row: Record<string, DynamicCellValue>): IDeliveryOrder {
+    return {
+      SOID: row['SOID'],
+      Code: row['Code'],
+      CreatedDate: row['CreatedDate'],
+      ReqDeliveryDate: row['ReqDeliveryDate'],
+      Unit: row['Unit'],
+      Business: row['Business'],
+      CustomerName: row['CustomerName'],
+      TotalQuantity: row['TotalQuantity'],
+    };
+  }
+
+  isDateColumn(sqlType: string): boolean {
+    const type = sqlType.split('(')[0].toLowerCase();
+    return ['date', 'datetime', 'datetime2', 'smalldatetime', 'datetimeoffset'].includes(type);
+  }
+
+  openView(row: Record<string, DynamicCellValue>): void {
+    if (this.viewModalRef) return;
+
+    const modalRef = this.modalService.open(DeliveryOrderView, {
+      fullscreen: true,
+      windowClass: 'fullscreen-modal',
+    });
+
+    this.viewModalRef = modalRef;
+    modalRef.componentInstance.fullscreen = true;
+    modalRef.componentInstance.soid = row['SOID'];
+    modalRef.componentInstance.workTypeCode = this.selectedWorkTypeCode;
+    modalRef.componentInstance.isOpen = true;
+
+    const clearReference = (): void => {
+      if (this.viewModalRef === modalRef) {
+        this.viewModalRef = null;
+      }
+    };
+
+    modalRef.result.then(clearReference, clearReference);
   }
 
   closeView(): void {
-    this.viewOpen.set(false);
+    this.viewModalRef?.close();
+    this.viewModalRef = null;
   }
 
   /** Builds the body shared by PreviewMerge and MergeDOs. */
@@ -573,6 +686,7 @@ export class DeliveryOrders
   }
 
   ngOnDestroy(): void {
+    this.closeView();
     this.workTypeChange$.next();
     this.workTypeChange$.complete();
     this.mergePolicyRequest$.complete();

@@ -79,6 +79,71 @@
       </div>
     </div>
 
+
+    @if (selectedWorkTypeCode === 'COF') {
+    <div class="row g-3 mb-3">
+      <div class="col">
+        <label class="form-label">Start Date</label>
+        <input
+          type="date"
+          class="form-control"
+          [(ngModel)]="startDate"
+          [attr.max]="endDate || null"
+        />
+      </div>
+
+      <div class="col">
+        <label class="form-label">End Date</label>
+        <input
+          type="date"
+          class="form-control"
+          [(ngModel)]="endDate"
+          [attr.min]="startDate || null"
+        />
+      </div>
+
+      <div class="col">
+        <label class="form-label">Thickness</label>
+        <div class="input-group">
+          <select class="form-select" [(ngModel)]="selectedThicknessId">
+            <option [ngValue]="0">--All Thickness--</option>
+            @for (thickness of thicknesses(); track thickness.Id) {
+            <option [ngValue]="thickness.Id">{{ thickness.Name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="col">
+        <label class="form-label">Color</label>
+        <div class="input-group">
+          <select class="form-select" [(ngModel)]="selectedColorId">
+            <option [ngValue]="0">--All Colors--</option>
+            @for (color of colors(); track color.Id) {
+            <option [ngValue]="color.Id">{{ color.Name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="col">
+        <label class="form-label">Category</label>
+        <div class="input-group">
+          <select class="form-select" [(ngModel)]="selectedTempItemId">
+            <option [ngValue]="0">--All Categories--</option>
+            @for (item of tempItems(); track item.Id) {
+            <option [ngValue]="item.Id">{{ item.Name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+    </div>
+    }
+
+
+
+
+
     @if (error()) {
     <div
       class="alert alert-danger d-flex justify-content-between align-items-center"
@@ -101,21 +166,15 @@
                 (change)="toggleAll($event)"
               />
             </th>
-            <th class="text-nowrap">
-              {{ selectedWorkTypeCode === 'REQ' ? 'REQUISITION CODE' : 'DO CODE'
-              }}
+            @for (column of visibleColumns(); track column.Key) {
+            <th
+              class="text-nowrap"
+              [class.g-fit-column]="column.Key === 'Unit' || column.Key === 'Business'"
+              style="--g-col-min: 110px"
+            >
+              {{ column.DisplayName }}
             </th>
-            <th>CREATED DATE</th>
-            <th class="g-fit-column" style="--g-col-min: 110px">UNIT</th>
-            <th class="g-fit-column" style="--g-col-min: 110px">BUSINESS</th>
-            @if (selectedWorkTypeCode !== 'REQ') {
-            <th>CUSTOMER NAME</th>
             }
-            <th>TOTAL QUANTITY</th>
-            <th class="text-nowrap">
-              {{ selectedWorkTypeCode === 'REQ' ? 'REQUEST REQUISITION DATE' :
-              'REQUEST DELIVERY DATE' }}
-            </th>
             <th class="g-action-column">ACTION</th>
           </tr>
         </thead>
@@ -126,7 +185,7 @@
           <tr>
             <!-- <td colspan="10" class="text-center py-4"> -->
             <td
-              [attr.colspan]="selectedWorkTypeCode === 'REQ' ? 8 : 9"
+              [attr.colspan]="visibleColumns().length + 2"
               class="text-center py-5"
             >
               <span
@@ -161,28 +220,24 @@
                 (change)="toggleSelection(item, $event)"
               />
             </td>
-            <td>{{item.Code}}</td>
-            <td>
-              <div class="g-truncate" [title]="item.CreatedDate | dateTime">
-                {{item.CreatedDate | dateTime}}
-              </div>
-            </td>
 
-            <td>{{ item.Unit }}</td>
-            <td>{{ item.Business }}</td>
-            @if (selectedWorkTypeCode !== 'REQ') {
+
+
+            @for (column of visibleColumns(); track column.Key) {
             <td>
-              <div class="g-truncate" [title]="item.CustomerName">
-                {{ item.CustomerName }}
+              @if (isDateColumn(column.SqlType)) {
+              <div class="g-truncate" [title]="item[column.Key] | dateTime">
+                {{ item[column.Key] | dateTime }}
               </div>
+              } @else if (column.Key === 'CustomerName') {
+              <div class="g-truncate" [title]="item[column.Key]">
+                {{ item[column.Key] }}
+              </div>
+              } @else {
+                {{ item[column.Key] }}
+              }
             </td>
             }
-            <td>{{ item.TotalQuantity }}</td>
-            <td>
-              <div class="g-truncate" [title]="item.ReqDeliveryDate | dateTime">
-                {{item.ReqDeliveryDate | dateTime}}
-              </div>
-            </td>
 
             <!-- <td>
                       {{ item.Header.UPDATEDBY }}
@@ -286,11 +341,4 @@
   (confirm)="confirmMerge($event)"
   (closePreview)="closeMergePreview()"
 ></app-merge-preview>
-} @if(viewOpen() && OrderForView()){
-<app-delivery-order-view
-  [isOpen]="viewOpen()"
-  [soid]="OrderForView()?.SOID"
-  [workTypeCode]="selectedWorkTypeCode"
-  (closeView)="closeView()"
-></app-delivery-order-view>
 }

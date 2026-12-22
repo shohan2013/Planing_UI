@@ -75,7 +75,7 @@ export class DeliveryOrderService {
         .set('WorkTypeId', workTypeId);
 
       return this.http.get<IDynamicPaginatedResponseSet>(
-        `${environment.API_URL}SalesOrderLanding/GetDynamicDODataTest`,
+        `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetDynamicDODataTest}`,
         { params },
       );
     }
@@ -84,8 +84,8 @@ export class DeliveryOrderService {
     const params = new HttpParams().set('workTypeCode', workTypeCode);
 
     return this.http.post<IDynamicResponseSet>(
-      `${environment.API_URL}SalesOrderLanding/GetDynamicDOLineDataTest`,
-      soIds,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetDynamicDOLineDataTest}`,
+            soIds,
       { params },
     );
   }
