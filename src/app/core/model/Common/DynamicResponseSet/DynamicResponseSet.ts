@@ -1,9 +1,10 @@
 export interface IDynamicResponseColumn {
   Key: string;
+  DisplayName: string | null;
   SqlType: string;
 }
 
-export type DynamicCellValue = string | number | boolean | null;
+export type DynamicCellValue = any; //string | number | boolean | null | 
 
 export interface IDynamicResponseSet {
   Columns: IDynamicResponseColumn[];

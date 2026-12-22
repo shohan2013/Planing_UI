@@ -107,6 +107,14 @@ export const GlobalConstant = {
     AcceptProcess: 'Common/AcceptProcess',
     RejectProcess: 'Common/RejectProcess',
 
+    //== Glass
+
+    GetCOFThickness: 'Common/GetCOFThickness',
+    GetCOFColor: 'Common/GetCOFColor',
+    GetCOFTempItem: 'Common/GetCOFTempItem',
+
+
+
     /*===========================ROLE===================================== */
 
     activeRoles: 'Common/ActiveRoles',
@@ -152,6 +160,11 @@ export const GlobalConstant = {
     UpdatePlan: 'PlanningHistory/UpdateProductionPlan',
     MachineJobs: 'MergedPlanning/GetMachineJobs',
     MachineSchedule: 'MergedPlanning/GetMachineSchedule',
+
+    GetDynamicDODataTest: 'SalesOrderLanding/GetDynamicDODataTest',
+    GetDynamicDOLineDataTest: 'SalesOrderLanding/GetDynamicDOLineDataTest',
+
+
   },
 
   /** SignalR hubs, relative to the API host (not under /api/). */

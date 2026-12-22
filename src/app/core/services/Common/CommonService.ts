@@ -271,4 +271,31 @@ export class CommonService {
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.getFGTypes}`,
     );
   }
+
+
+
+  //== Glass
+
+  GetCOFThickness(): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFThickness}`,
+    );
+  }
+
+  GetCOFColor(): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFColor}`,
+    );
+  }
+
+  GetCOFTempItem(): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFTempItem}`,
+    );
+  }
+
+
+
+
+
 }
