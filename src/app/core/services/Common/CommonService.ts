@@ -282,21 +282,21 @@ export class CommonService {
 
   //== Glass
 
-  GetCOFThickness(): Observable<IDropdownBind[]> {
+  GetCOFThickness(startDate: string, endDate: string): Observable<IDropdownBind[]> {
     return this.http.get<IDropdownBind[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFThickness}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFThickness}?StartDate=${startDate}&EndDate=${endDate}`,
     );
   }
 
-  GetCOFColor(): Observable<IDropdownBind[]> {
+  GetCOFColor(startDate: string, endDate: string): Observable<IDropdownBind[]> {
     return this.http.get<IDropdownBind[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFColor}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFColor}?StartDate=${startDate}&EndDate=${endDate}`,
     );
   }
 
-  GetCOFTempItem(): Observable<IDropdownBind[]> {
+  GetCOFTempItem(startDate: string, endDate: string): Observable<IDropdownBind[]> {
     return this.http.get<IDropdownBind[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFTempItem}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFTempItem}?StartDate=${startDate}&EndDate=${endDate}`,
     );
   }
 
