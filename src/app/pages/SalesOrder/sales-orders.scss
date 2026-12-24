@@ -2,13 +2,23 @@
   min-height: 360px;
 }
 
+// .custom-table {
+//   --col-count: 0;
+//   --col-min: 130px;
+//   width: 100%;
+//   /* Grows with the number of backend columns; the wrapper scrolls instead of squeezing cells. */
+//   min-width: calc(var(--col-count) * var(--col-min) + 110px);
+//   table-layout: fixed;
+// }
+
 .custom-table {
-  --col-count: 0;
-  --col-min: 130px;
   width: 100%;
-  /* Grows with the number of backend columns; the wrapper scrolls instead of squeezing cells. */
-  min-width: calc(var(--col-count) * var(--col-min) + 110px);
   table-layout: fixed;
+}
+
+
+:host ::ng-deep app-date-time-input .dt-box {
+  min-height: 42px;
 }
 
 /* Loading / empty row spans all dynamic columns and stays centered. */

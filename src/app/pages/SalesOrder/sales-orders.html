@@ -88,8 +88,14 @@
           [(ngModel)]="startDate"
           (committed)="onCOFDateChange(startDateInput.malformed(), endDateInput.malformed())"
           [enableTime]="false"
+          [invalid]="!startDate"
           label="Start Date"
         />
+        @if (!startDate) {
+          <small class="text-danger d-block mt-1">
+            Start date is required for preview.
+          </small>
+        }
       </div>
 
       <div class="col">
