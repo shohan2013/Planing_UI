@@ -21,6 +21,7 @@ import {
   IDeliveryOrder,
   IMergeDeliveryOrderRequest,
   IMergePolicy,
+  IOrderLineWisePreviewRequest,
 } from 'src/app/core/model/SalesOrder/sales-order-model';
 import { ServerSideFilteredPaginatedComponent } from 'src/app/core/server-side-filtered-paginated/server-side-filtered-paginated.component';
 import { CommonService } from 'src/app/core/services/Common/CommonService';
@@ -30,6 +31,7 @@ import { DateTimePipe } from 'src/app/shared/pipes/date-time-pipe';
 import { DeliveryOrdersCart } from './sales-order-cart/sales-orders-cart';
 import { DeliveryOrderView } from './sales-order-view/sales-order-view';
 import { MergePreview } from './sales-order-cart/merge-preview/merge-preview';
+import { COFOrderPreview } from './cof-order-preview/cof-order-preview';
 import { ToastrService } from 'ngx-toastr';
 
 import { DynamicCellValue, IDynamicResponseColumn, IDynamicPaginatedResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
@@ -129,6 +131,9 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   // Merge preview: holds the exact body that Confirm will send to MergeDOs
   mergePreviewRequest = signal<IMergeDeliveryOrderRequest | null>(null);
   mergePreviewPolicyName = signal<string | null>(null);
+
+  // Tempered order sheet (COF), opened full screen like the order View
+  private cofPreviewModalRef: NgbModalRef | null = null;
 
   constructor(
     private deliveryOrderService: DeliveryOrderService,
@@ -320,6 +325,77 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
 
     this.currentPage.set(1);
     this.retry();
+  }
+
+  /** Opens the tempered order sheet for the filters on screen (ticked orders are for the cart only). */
+  openCOFPreview(): void {
+    if (this.cofPreviewModalRef) return;
+    if (!this.selectedUnitId) {
+      this.toaster.error('Select a Unit first.');
+      return;
+    }
+    if (!this.startDate) {
+      this.toaster.error('Select a Start Date to preview.');
+      return;
+    }
+    // No End Date in the filter → preview up to today.
+    const endDate = this.endDate || this.todayLocal();
+    if (this.startDate > endDate) {
+      this.toaster.error(
+        this.endDate ? 'Start Date cannot be after End Date.' : 'Start Date cannot be after today.',
+      );
+      return;
+    }
+
+    const request: IOrderLineWisePreviewRequest = {
+      workTypeId: this.selectedWorkTypeId,
+      unitId: Number(this.selectedUnitId),
+      businessId: Number(this.selectedBusinessId),
+      startDate: this.startDate,
+      endDate,
+      thicknessId: this.selectedThicknessId ?? 0,
+      colorId: this.selectedColorId ?? 0,
+      categoryId: this.selectedTempItemId ?? 0,
+      customerIds: this.selectedCustomerIds(),
+    };
+
+    const modalRef = this.modalService.open(COFOrderPreview, {
+      fullscreen: true,
+      windowClass: 'fullscreen-modal',
+    });
+
+    this.cofPreviewModalRef = modalRef;
+    modalRef.componentInstance.request = request;
+    modalRef.componentInstance.unitName = this.selectedUnitName;
+    modalRef.componentInstance.businessName = this.selectedBusinessName;
+
+    const clearReference = (): void => {
+      if (this.cofPreviewModalRef === modalRef) {
+        this.cofPreviewModalRef = null;
+      }
+    };
+    modalRef.result.then(clearReference, clearReference);
+  }
+
+  /** Today as yyyy-MM-dd in local time (toISOString would give the UTC date). */
+  private todayLocal(): string {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${now.getFullYear()}-${month}-${day}`;
+  }
+
+  private closeCOFPreview(): void {
+    this.cofPreviewModalRef?.close();
+    this.cofPreviewModalRef = null;
+  }
+
+  get selectedUnitName(): string {
+    return this.units?.find((unit) => unit.Id === this.selectedUnitId)?.Name ?? '';
+  }
+
+  get selectedBusinessName(): string {
+    return this.businesses?.find((business) => business.Id === this.selectedBusinessId)?.Name ?? '';
   }
 
   clearCOFFilters(): void {
@@ -661,7 +737,8 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
     }
 
     this.mergePreviewPolicyName.set(
-      this.mergePolicies().find((p) => p.Id === mergePolicyId)?.Name ?? null,
+      this.mergePolicies().find((p) => Number(p.Id) === Number(mergePolicyId))
+        ?.Name ?? null,
     );
     this.mergePreviewRequest.set(request);
   }
@@ -813,6 +890,7 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
 
   ngOnDestroy(): void {
     this.closeView();
+    this.closeCOFPreview();
     this.workTypeChange$.next();
     this.workTypeChange$.complete();
     this.mergePolicyRequest$.complete();

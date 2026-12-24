@@ -62,24 +62,33 @@ export class DeliveryOrdersCart implements OnChanges {
     const list = this.policies ?? [];
     const current = this.selectedPolicyId();
 
-    if (current !== null && list.some((p) => p.Id === current)) {
+    if (current !== null && list.some((p) => this.sameId(p.Id, current))) {
       return;
     }
 
     const preferred =
       list.find((p) => p.IsDefault) ?? (list.length === 1 ? list[0] : null);
 
-    this.selectedPolicyId.set(preferred?.Id ?? null);
+    this.selectedPolicyId.set(preferred ? Number(preferred.Id) : null);
+  }
+
+  /** Ids may arrive as strings from the API; compare them as numbers. */
+  private sameId(a: unknown, b: unknown): boolean {
+    return a !== null && a !== undefined && Number(a) === Number(b);
   }
 
   get selectedPolicy(): IMergePolicy | null {
-    return this.policies.find((p) => p.Id === this.selectedPolicyId()) ?? null;
+    const id = this.selectedPolicyId();
+    if (id === null) {
+      return null;
+    }
+    return (this.policies ?? []).find((p) => this.sameId(p.Id, id)) ?? null;
   }
 
   get canMerge(): boolean {
     return (
       this.selectedOrders.length > 0 &&
-      this.selectedPolicyId() !== null &&
+      this.selectedPolicy !== null &&
       !this.policiesLoading &&
       !this.isMerging
     );
@@ -99,7 +108,7 @@ export class DeliveryOrdersCart implements OnChanges {
     if (this.policies.length === 0) {
       return 'No merge policy is configured for this Unit / Business.';
     }
-    if (this.selectedPolicyId() === null) {
+    if (this.selectedPolicy === null) {
       return 'Choose a merge policy to continue.';
     }
     return null;
@@ -107,7 +116,7 @@ export class DeliveryOrdersCart implements OnChanges {
 
   selectPolicy(id: number): void {
     if (!this.isMerging) {
-      this.selectedPolicyId.set(id);
+      this.selectedPolicyId.set(Number(id));
     }
   }
 
@@ -121,11 +130,11 @@ export class DeliveryOrdersCart implements OnChanges {
   }
 
   MergeOrSplit() {
-    const policyId = this.selectedPolicyId();
-    if (!this.canMerge || policyId === null) {
+    const policy = this.selectedPolicy;
+    if (!this.canMerge || !policy) {
       return;
     }
-    this.nextStep.emit(policyId);
+    this.nextStep.emit(Number(policy.Id));
   }
 
   ViewOrder(order: IDeliveryOrder): void {

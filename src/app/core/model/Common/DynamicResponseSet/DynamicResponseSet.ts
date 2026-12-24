@@ -4,7 +4,7 @@ export interface IDynamicResponseColumn {
   SqlType: string;
 }
 
-export type DynamicCellValue = any; //string | number | boolean | null | 
+export type DynamicCellValue = any; //string | number | boolean | null |
 
 export interface IDynamicResponseSet {
   Columns: IDynamicResponseColumn[];
@@ -13,7 +13,10 @@ export interface IDynamicResponseSet {
 
 // when table is paginated It has some additional info
 import { ServerQueryResponse } from '../Pagination/ServerQueryRequest';
-export interface IDynamicPaginatedResponseSet extends ServerQueryResponse<Record<string, DynamicCellValue>> {
+
+export interface IDynamicPaginatedResponseSet extends ServerQueryResponse<
+  Record<string, DynamicCellValue>
+> {
   Columns: IDynamicResponseColumn[];
   // Rows: is  Data: T[]; of ServerQueryResponse
 }

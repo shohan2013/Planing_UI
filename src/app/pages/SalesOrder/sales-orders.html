@@ -188,6 +188,25 @@
           Clear
         </button>
 
+        <!-- Tooltip on the wrapper: a disabled .btn has pointer-events: none, so its own title never shows -->
+        <span
+          class="d-inline-block"
+          [attr.tabindex]="startDate ? null : 0"
+          [title]="startDate
+            ? 'Preview all orders matching the filters'
+            : 'Select a Start Date to preview'"
+        >
+          <button
+            type="button"
+            class="btn btn-outline-primary"
+            (click)="openCOFPreview()"
+            [disabled]="!selectedUnitId || !startDate"
+          >
+            <i class="fa-solid fa-eye me-1"></i>
+            Preview
+          </button>
+        </span>
+
         <button
           type="button"
           class="btn btn-success"

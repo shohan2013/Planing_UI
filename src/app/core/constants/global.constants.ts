@@ -115,8 +115,6 @@ export const GlobalConstant = {
     GetCOFColor: 'Common/GetCOFColor',
     GetCOFTempItem: 'Common/GetCOFTempItem',
 
-
-
     /*===========================ROLE===================================== */
 
     activeRoles: 'Common/ActiveRoles',
@@ -148,7 +146,7 @@ export const GlobalConstant = {
     getProductionMaterialUoM: 'BoM/GetProductionMaterialUoM',
 
     /*==============================PLANNING====================================*/
-    DeliveryOrders: 'SalesOrderLanding/GetDOData',
+    DeliveryOrders: 'SalesOrderLanding/',
     DeliveryOrderHeader: 'SalesOrderLanding/GetDOHeaderData',
     DeliveryOrderLine: 'SalesOrderLanding/GetDOLineData',
     MergeDOs: 'MergeDeliveryOrder/MergeDOs',
@@ -165,8 +163,7 @@ export const GlobalConstant = {
 
     GetDynamicDODataTest: 'SalesOrderLanding/GetDynamicDODataTest',
     GetDynamicDOLineDataTest: 'SalesOrderLanding/GetDynamicDOLineDataTest',
-
-
+    GetOrderLineWisePreview: 'SalesOrderLanding/GetOrderLineWisePreview',
   },
 
   /** SignalR hubs, relative to the API host (not under /api/). */

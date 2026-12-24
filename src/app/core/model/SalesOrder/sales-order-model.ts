@@ -41,36 +41,71 @@ export interface IMergePolicy {
   IsDefault: boolean;
 }
 
-/** Response of MergeDeliveryOrder/PreviewMerge (same body as MergeDOs). */
+/** Query of SalesOrderLanding/GetOrderLineWisePreview (COF tempered order sheet). */
+export interface IOrderLineWisePreviewRequest {
+  workTypeId: number;
+  unitId: number;
+  businessId: number;
+  /** yyyy-MM-dd, or '' for no limit (then the parameter is not sent). */
+  startDate: string;
+  endDate: string;
+  thicknessId: number;
+  colorId: number;
+  categoryId: number;
+  customerIds: number[];
+}
+
+/** One line of SalesOrderLanding/GetOrderLineWisePreview. SFT and weight are per piece. */
+export interface IOrderLineWisePreview {
+  Id: number;
+  ERPSOID: number;
+  CustomerId: number;
+  CustomerName: string;
+  Code: string;
+  ProductId: number;
+  ColorId: number;
+  ColorName: string;
+  TemperedItemId: number;
+  TemperedItemName: string;
+  ThicknessId: number;
+  ThicknessName: string;
+  ActualSizeInch: string;
+  ActualSizeMM: string;
+  PCS: number;
+  /** SFT of one piece, sent as text by the backend (e.g. "18.41"). */
+  ActualSFT: string;
+  /** Weight of one piece in MT. */
+  ActualWeightMT: number;
+}
+
+/** Response of MergeDeliveryOrder/PreviewMerge (same body as MergeDOs).
+ *  The columns are dynamic: they depend on the merge policy. */
 export interface IMergePreview {
   MergePolicyId: number;
   MergePolicyName: string;
-  /** One row per product the policy produces after merging. */
+  /** Keys the policy groups by, e.g. ["Size"] or ["ThicknessId", "TemperedItemId"]. */
+  GroupingKeys: string[];
+  /** Columns of each merged (grouped) line. */
+  GroupedLineColumns: IMergePreviewColumn[];
+  /** Columns of each original line. */
+  OriginalLineColumns: IMergePreviewColumn[];
+  /** One entry per product the policy produces after merging. */
   MergedProducts: IMergedProduct[];
 }
 
-/** A product after merging, with the original lines it was built from. */
-export interface IMergedProduct {
-  ProductId: number;
-  ProductName: string;
-  Size: string | null;
-  UoM: string | null;
-  /** Sum of the original lines' quantities. */
-  TotalQuantity: number;
-  /** Priority after merging, decided by the backend grouping logic. */
-  PriorityName: string | null;
-  OriginalLines: IMergePreviewOriginalLine[];
+/** e.g. { Key: "TotalQuantity", DisplayName: "Total Quantity", DataType: "number" } */
+export interface IMergePreviewColumn {
+  Key: string;
+  DisplayName: string;
+  /** "integer" | "number" | "string" ... */
+  DataType: string;
 }
 
-/** One line from a DO / Requisition in the cart. */
-export interface IMergePreviewOriginalLine {
-  LineId: number;
-  /** DO or Requisition code, e.g. DO-2026-0101. */
-  Code: string;
-  ProductName: string;
-  Size: string | null;
-  UoM: string | null;
-  Quantity: number;
-  /** The line's own priority before merging. */
-  PriorityName: string | null;
+/** A preview row, keyed by column Key. */
+export type IMergePreviewRow = Record<string, any>;
+
+/** A product after merging, with the original lines it was built from. */
+export interface IMergedProduct {
+  GroupedLine: IMergePreviewRow;
+  OriginalLines: IMergePreviewRow[];
 }

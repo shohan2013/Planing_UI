@@ -16,8 +16,27 @@ import {
   IDeliveryOrder,
   IMergeDeliveryOrderRequest,
   IMergePreview,
+  IMergePreviewColumn,
+  IMergePreviewRow,
 } from 'src/app/core/model/SalesOrder/sales-order-model';
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
+
+type CellKind = 'id' | 'integer' | 'number' | 'priority' | 'code' | 'text';
+
+interface PreviewCol {
+  key: string;
+  label: string;
+  kind: CellKind;
+}
+
+interface ProductView {
+  titleLabel: string;
+  title: string;
+  id: any;
+  lineCount: number;
+  cells: { col: PreviewCol; value: any }[];
+  lines: IMergePreviewRow[];
+}
 
 @Component({
   selector: 'app-merge-preview',
@@ -51,6 +70,60 @@ export class MergePreview implements OnChanges, OnDestroy {
 
   products = computed(() => this.preview()?.MergedProducts ?? []);
   totalProducts = computed(() => this.products().length);
+
+  /** Original-line columns with how each cell is rendered. */
+  lineColumns = computed<PreviewCol[]>(() =>
+    (this.preview()?.OriginalLineColumns ?? []).map((c) => this.toCol(c)),
+  );
+
+  /** Grouped-line columns that identify the group (shown as the title). */
+  private groupTitleKeys = computed<Set<string>>(() => {
+    const preview = this.preview();
+    const keys = new Set<string>();
+    if (!preview) return keys;
+    const available = new Set((preview.GroupedLineColumns ?? []).map((c) => c.Key));
+    for (const key of preview.GroupingKeys ?? []) {
+      // GroupingKeys may be ids (ThicknessId) while the line shows names (ThicknessName).
+      const candidates = [key, key.replace(/Id$/i, 'Name'), key.replace(/Id$/i, '')];
+      const match = candidates.find((k) => available.has(k));
+      if (match) keys.add(match);
+    }
+    return keys;
+  });
+
+  /** Human-readable "Grouped by" text. */
+  groupedByLabel = computed(() => {
+    const preview = this.preview();
+    if (!preview) return '';
+    const cols = preview.GroupedLineColumns ?? [];
+    const titleKeys = this.groupTitleKeys();
+    const names = cols.filter((c) => titleKeys.has(c.Key)).map((c) => c.DisplayName || c.Key);
+    return (names.length ? names : preview.GroupingKeys ?? []).join(', ');
+  });
+
+  /** Merged products prepared for the template. */
+  productViews = computed<ProductView[]>(() => {
+    const preview = this.preview();
+    if (!preview) return [];
+    const cols = (preview.GroupedLineColumns ?? []).map((c) => this.toCol(c));
+    const titleKeys = this.groupTitleKeys();
+    const idCol = cols.find((c) => c.kind === 'id');
+    const titleCols = cols.filter((c) => titleKeys.has(c.key));
+    const cellCols = cols.filter((c) => c !== idCol && !titleKeys.has(c.key));
+
+    return this.products().map((product) => {
+      const row = product.GroupedLine ?? {};
+      const lines = product.OriginalLines ?? [];
+      return {
+        titleLabel: titleCols.map((c) => c.label).join(' · '),
+        title: titleCols.map((c) => this.text(row[c.key])).join(' · '),
+        id: idCol ? row[idCol.key] : null,
+        lineCount: lines.length,
+        cells: cellCols.map((col) => ({ col, value: row[col.key] })),
+        lines,
+      };
+    });
+  });
   totalOriginalLines = computed(() =>
     this.products().reduce(
       (sum, product) => sum + (product.OriginalLines?.length ?? 0),
@@ -61,7 +134,7 @@ export class MergePreview implements OnChanges, OnDestroy {
   constructor(private deliveryOrderService: DeliveryOrderService) {}
 
   get orderLabel(): string {
-    return this.workTypeCode === 'REQ' ? 'Requisitions' : 'Delivery Orders';
+    return this.workTypeCode === 'REQ' ? 'Requisitions' : 'Orders';
   }
 
   get displayPolicyName(): string {
@@ -106,9 +179,32 @@ export class MergePreview implements OnChanges, OnDestroy {
       });
   }
 
+  private toCol(column: IMergePreviewColumn): PreviewCol {
+    const key = column.Key;
+    const type = (column.DataType ?? '').toLowerCase();
+    let kind: CellKind = 'text';
+    if (/^(id|lineid)$/i.test(key)) kind = 'id';
+    else if (/priority/i.test(key)) kind = 'priority';
+    else if (/^(number|decimal|double|float|money|numeric)/.test(type)) kind = 'number';
+    else if (/^(integer|int|bigint|long|smallint)/.test(type)) kind = 'integer';
+    else if (/^code$/i.test(key)) kind = 'code';
+    return { key, label: column.DisplayName || key, kind };
+  }
+
+  /** Display text for a cell: trims padding (e.g. "SQM       ") and shows '-' for empty. */
+  text(value: unknown): string {
+    if (value === null || value === undefined) return '-';
+    const str = String(value).trim();
+    return str.length ? str : '-';
+  }
+
+  isEmpty(value: unknown): boolean {
+    return this.text(value) === '-';
+  }
+
   /** Colour class for a priority badge, picked from the priority name. */
-  priorityClass(name: string | null | undefined): string {
-    const value = (name ?? '').toLowerCase();
+  priorityClass(name: unknown): string {
+    const value = String(name ?? '').trim().toLowerCase();
     if (!value) return 'mp-prio-none';
     if (/urgent|critical|emergency|highest/.test(value)) return 'mp-prio-urgent';
     if (/high/.test(value)) return 'mp-prio-high';
