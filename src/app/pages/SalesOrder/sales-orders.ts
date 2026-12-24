@@ -4,49 +4,55 @@ import {
   OnInit,
   output,
   signal,
+  computed,
   ChangeDetectorRef,
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgSelectModule } from '@ng-select/ng-select';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 import { HttpErrorResponse } from '@angular/common/http';
-import { finalize, Observable, Subject, takeUntil, tap, NEVER, of } from 'rxjs';
+import { finalize, Observable, Subject, takeUntil, tap, NEVER, of, debounceTime, switchMap, catchError } from 'rxjs';
 import { IBusiness } from 'src/app/core/model/Common/BusinessType/BusinessType';
-import {
-  ServerQueryRequest,
-  ServerQueryResponse,
-} from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
+import { ServerQueryRequest,} from 'src/app/core/model/Common/Pagination/ServerQueryRequest';
 import { IUnit } from 'src/app/core/model/Common/Unit/Unit';
+import { IDropdownBind } from 'src/app/core/model/Common/dropdown-bind';
 import {
   IDeliveryOrder,
   IMergeDeliveryOrderRequest,
   IMergePolicy,
+  IOrderLineWisePreviewRequest,
 } from 'src/app/core/model/SalesOrder/sales-order-model';
 import { ServerSideFilteredPaginatedComponent } from 'src/app/core/server-side-filtered-paginated/server-side-filtered-paginated.component';
 import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
-import { DateTimePipe } from 'src/app/shared/pipes/date-time-pipe';
+import { DatePipe } from '@angular/common';
 import { DeliveryOrdersCart } from './sales-order-cart/sales-orders-cart';
 import { DeliveryOrderView } from './sales-order-view/sales-order-view';
 import { MergePreview } from './sales-order-cart/merge-preview/merge-preview';
+import { COFOrderPreview } from './cof-order-preview/cof-order-preview';
 import { ToastrService } from 'ngx-toastr';
+
+import { DynamicCellValue, IDynamicResponseColumn, IDynamicPaginatedResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 @Component({
   selector: 'app-delivery-orders',
   standalone: true,
   imports: [
     FormsModule,
-    DateTimePipe,
+    DatePipe,
+    NgSelectModule,
+    DateTimeInput,
     PaginationComponent,
     DeliveryOrdersCart,
-    DeliveryOrderView,
     MergePreview,
   ],
   templateUrl: './sales-orders.html',
   styleUrl: './sales-orders.scss',
 })
-export class DeliveryOrders
-  extends ServerSideFilteredPaginatedComponent<IDeliveryOrder>
+export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<string, DynamicCellValue>>
   implements OnInit, OnDestroy
 {
   /** Fired after a merge succeeds; the Planning landing moves to the PLANNING tab. */
@@ -57,17 +63,73 @@ export class DeliveryOrders
   units: IUnit[];
   businesses: IBusiness[];
   workTypes: { Id: number; Code: string; Name: string }[] = [];
+
   selectedWorkTypeId = 0;
   selectedUnitId: Number = 0;
   selectedBusinessId: Number = 0;
+
+
+  // Glass COF filters
+  thicknesses = signal<IDropdownBind[]>([]);
+  colors = signal<IDropdownBind[]>([]);
+  tempItems = signal<IDropdownBind[]>([]);
+
+  thicknessesLoading = signal(false);
+  colorsLoading = signal(false);
+  tempItemsLoading = signal(false);
+
+  private readonly cofDateChange$ = new Subject<void>();
+  private readonly cofFiltersRequestCancel$ = new Subject<void>();
+  private cofFiltersDateKey: string | null = null;
+  cofFiltersDebouncing = signal(false);
+
+  selectedThicknessId: number | null = null;
+  selectedColorId: number | null = null;
+  selectedTempItemId: number | null = null;
+  startDate = this.getLocalDate(-1);
+  endDate = this.getLocalDate();
+
+  private appliedCOFFilters = {
+    thicknessId: 0,
+    colorId: 0,
+    tempItemId: 0,
+    startDate: this.startDate,
+    endDate: this.endDate,
+    customerIds: [] as number[],
+  };
+
+  // Customer search
+  customerResults = signal<IDropdownBind[]>([]);
+  selectedCustomers = signal<IDropdownBind[]>([]);
+  customerSearchLoading = signal(false);
+  readonly customerSearch$ = new Subject<string>();
+  private readonly customerSearchCancel$ = new Subject<void>();
+
+  readonly customerOptions = computed(() => {
+    const customers = new Map<number, IDropdownBind>();
+    this.selectedCustomers().forEach(customer => customers.set(customer.Id, customer));
+    this.customerResults().forEach(customer => customers.set(customer.Id, customer));
+    return [...customers.values()];
+  });
+
+  readonly selectedCustomerIds = computed(() => this.selectedCustomers().map(customer => customer.Id));
+
+
+
   /** True once the Unit list has loaded (or failed); the table waits for it. */
   private unitsLoaded = false;
   /** Zoneless: plain fields set from HTTP need an explicit re-render. */
   private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly columns = signal<IDynamicResponseColumn[]>([]);
+  readonly visibleColumns = computed(() => this.columns().filter(column => !!column.DisplayName));
+  /** Checkbox column + dynamic backend columns + action column. */
+  readonly tableColspan = computed(() => this.visibleColumns().length + 2);
+
+
   selectedDeliveryOrders = signal<IDeliveryOrder[]>([]);
   cartOpen = signal(false);
-  viewOpen = signal(false);
-  OrderForView = signal<IDeliveryOrder | null>(null);
+  private viewModalRef: NgbModalRef | null = null;
 
   // Merge policies for the cart's Unit + Business + Work Type
   mergePolicies = signal<IMergePolicy[]>([]);
@@ -81,29 +143,34 @@ export class DeliveryOrders
   mergePreviewRequest = signal<IMergeDeliveryOrderRequest | null>(null);
   mergePreviewPolicyName = signal<string | null>(null);
 
+  // Tempered order sheet (COF), opened full screen like the order View
+  private cofPreviewModalRef: NgbModalRef | null = null;
+
   constructor(
     private deliveryOrderService: DeliveryOrderService,
     private commonService: CommonService,
     private toaster: ToastrService,
+    private modalService: NgbModal,
   ) {
     super();
   }
 
   ngOnInit(): void {
+    this.initializeCustomerSearch();
+    this.initializeCOFDateChange();
     this.GetWorkTypes();
     this.GetUnitList();
   }
 
-  protected override fetchData(
-    request: ServerQueryRequest,
-  ): Observable<ServerQueryResponse<IDeliveryOrder>> {
-    // Wait for the Unit list: GetUnitList() calls retry(), which replaces this.
+  protected override fetchData(request: ServerQueryRequest): Observable<IDynamicPaginatedResponseSet> {
     if (!this.unitsLoaded) {
       return NEVER;
     }
-    // No unit available: nothing to show, so skip the API call.
+
     if (!this.selectedUnitId) {
+      this.columns.set([]);
       return of({
+        Columns: [],
         Data: [],
         Total: 0,
         Page: request.page,
@@ -111,23 +178,34 @@ export class DeliveryOrders
         TotalPages: 0,
       });
     }
-    return this.deliveryOrderService
-      .GetDeliverOrders(
-        request,
-        this.selectedUnitId,
-        this.selectedBusinessId,
-        this.selectedWorkTypeId,
-      )
 
+    return this.deliveryOrderService
+      .GetDynamicDODataTest(
+        request,
+        Number(this.selectedUnitId),
+        Number(this.selectedBusinessId),
+        this.selectedWorkTypeId,
+        this.appliedCOFFilters.thicknessId,
+        this.appliedCOFFilters.colorId,
+        this.appliedCOFFilters.tempItemId,
+        this.appliedCOFFilters.startDate,
+        this.appliedCOFFilters.endDate,
+        this.appliedCOFFilters.customerIds,
+      )
       .pipe(
-        takeUntil(this.workTypeChange$), // Cancel any ongoing requests if work type changes
-        tap((response) => console.log(`Delivery Orders Response`, response)),
+        takeUntil(this.workTypeChange$),
+        tap((response) => {
+          this.columns.set(response.Columns);
+          console.log('Delivery Orders Response', response);
+        }),
       );
   }
 
   onUnitFilterChange(): void {
     //console.log(this.selectedUnitId);
     this.selectedBusinessId = 0;
+    this.resetCustomerFilter();
+    this.appliedCOFFilters.customerIds = [];
     this.GetBusinessList();
     this.currentPage.set(1);
     this.retry();
@@ -140,13 +218,14 @@ export class DeliveryOrders
 
   onWorkTypeFilterChange(): void {
     this.workTypeChange$.next();
+    this.resetCOFFilters();
+    this.loadCOFFilters();
     this.isLoading.set(true);
     this.error.set(null);
 
     this.selectedDeliveryOrders.set([]);
     this.cartOpen.set(false);
-    this.OrderForView.set(null);
-    this.viewOpen.set(false);
+    this.closeView();
     this.resetMergePolicies();
 
     this.currentPage.set(1);
@@ -160,9 +239,336 @@ export class DeliveryOrders
       .subscribe((data) => {
         //console.log('Work Types:', data);
         this.workTypes = data;
-        this.selectedWorkTypeId = data[0].Id;
+        this.selectedWorkTypeId = data[0]?.Id ?? 0;
+        this.loadCOFFilters();
+        this.cdr.markForCheck();
       });
   }
+
+
+  private initializeCOFDateChange(): void {
+    this.cofDateChange$
+      .pipe(
+        debounceTime(800),
+        takeUntil(this.destroy$),
+      )
+      .subscribe(() => {
+        if (this.cofFiltersDebouncing()) {
+          this.cofFiltersDebouncing.set(false);
+          this.loadCOFFilters();
+        }
+      });
+  }
+
+  onCOFDateChange(startMalformed: boolean, endMalformed: boolean): void {
+    if (startMalformed || endMalformed || (this.startDate && this.endDate && this.startDate > this.endDate)) {
+      this.cofFiltersRequestCancel$.next();
+      this.cofFiltersDateKey = null;
+      this.cofFiltersDebouncing.set(false);
+      return;
+    }
+
+    const dateKey = `${this.startDate}|${this.endDate}`;
+
+    if (this.cofFiltersDateKey === dateKey) {
+      return;
+    }
+
+    this.cofFiltersRequestCancel$.next();
+    this.cofFiltersDateKey = null;
+    this.cofFiltersDebouncing.set(true);
+    this.cofDateChange$.next();
+  }
+
+  GetCOFThickness(): void {
+    this.thicknessesLoading.set(true);
+
+    this.commonService.GetCOFThickness(this.startDate, this.endDate)
+      .pipe(
+        takeUntil(this.cofFiltersRequestCancel$),
+        takeUntil(this.workTypeChange$),
+        takeUntil(this.destroy$),
+        finalize(() => this.thicknessesLoading.set(false)),
+      )
+      .subscribe({
+        next: data => {
+          this.thicknesses.set(data ?? []);
+
+          if (!this.thicknesses().some(item => item.Id === this.selectedThicknessId)) {
+            this.selectedThicknessId = null;
+          }
+
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cofFiltersDateKey = null;
+          this.thicknesses.set([]);
+          this.selectedThicknessId = null;
+          this.toaster.error('Unable to load thicknesses.');
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  GetCOFColor(): void {
+    this.colorsLoading.set(true);
+
+    this.commonService.GetCOFColor(this.startDate, this.endDate)
+      .pipe(
+        takeUntil(this.cofFiltersRequestCancel$),
+        takeUntil(this.workTypeChange$),
+        takeUntil(this.destroy$),
+        finalize(() => this.colorsLoading.set(false)),
+      )
+      .subscribe({
+        next: data => {
+          this.colors.set(data ?? []);
+
+          if (!this.colors().some(item => item.Id === this.selectedColorId)) {
+            this.selectedColorId = null;
+          }
+
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cofFiltersDateKey = null;
+          this.colors.set([]);
+          this.selectedColorId = null;
+          this.toaster.error('Unable to load colors.');
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  GetCOFTempItem(): void {
+    this.tempItemsLoading.set(true);
+
+    this.commonService.GetCOFTempItem(this.startDate, this.endDate)
+      .pipe(
+        takeUntil(this.cofFiltersRequestCancel$),
+        takeUntil(this.workTypeChange$),
+        takeUntil(this.destroy$),
+        finalize(() => this.tempItemsLoading.set(false)),
+      )
+      .subscribe({
+        next: data => {
+          this.tempItems.set(data ?? []);
+
+          if (!this.tempItems().some(item => item.Id === this.selectedTempItemId)) {
+            this.selectedTempItemId = null;
+          }
+
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cofFiltersDateKey = null;
+          this.tempItems.set([]);
+          this.selectedTempItemId = null;
+          this.toaster.error('Unable to load categories.');
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+
+
+
+  private initializeCustomerSearch(): void {
+    this.customerSearch$
+      .pipe(
+        tap(() => {
+          this.customerSearchCancel$.next();
+          this.customerResults.set([]);
+        }),
+        debounceTime(400),
+        switchMap(term => {
+          const searchText = term?.trim() ?? '';
+
+          if (this.selectedWorkTypeCode !== 'COF' || !this.selectedUnitId || searchText.length < 2) {
+            return of([]);
+          }
+
+          this.customerSearchLoading.set(true);
+
+          return this.commonService.GetCustomerList(Number(this.selectedUnitId), searchText)
+            .pipe(
+              takeUntil(this.customerSearchCancel$),
+              catchError(() => {
+                this.toaster.error('Unable to search customers.');
+                return of([]);
+              }),
+              finalize(() => this.customerSearchLoading.set(false)),
+            );
+        }),
+        takeUntil(this.destroy$),
+      )
+      .subscribe(customers => this.customerResults.set(customers ?? []));
+  }
+
+
+
+  onCustomerSelectionChange(customers: IDropdownBind[] | null): void {
+    this.selectedCustomers.set(customers ?? []);
+  }
+
+  private resetCustomerFilter(): void {
+    this.customerSearchCancel$.next();
+    this.customerSearch$.next('');
+    this.customerResults.set([]);
+    this.selectedCustomers.set([]);
+    this.customerSearchLoading.set(false);
+  }
+
+
+  private getLocalDate(dayOffset = 0): string {
+    const date = new Date();
+    date.setDate(date.getDate() + dayOffset);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  applyCOFFilters(): void {
+    if (this.startDate && this.endDate && this.startDate > this.endDate) {
+      this.toaster.error('Start Date cannot be after End Date.');
+      return;
+    }
+
+    this.appliedCOFFilters = {
+      thicknessId: this.selectedThicknessId ?? 0,
+      colorId: this.selectedColorId ?? 0,
+      tempItemId: this.selectedTempItemId ?? 0,
+      startDate: this.startDate,
+      endDate: this.endDate,
+      customerIds: this.selectedCustomerIds(),
+    };
+
+    this.currentPage.set(1);
+    this.retry();
+  }
+
+  /** Opens the tempered order sheet for the filters on screen (ticked orders are for the cart only). */
+  openCOFPreview(): void {
+    if (this.cofPreviewModalRef) return;
+    if (!this.selectedUnitId) {
+      this.toaster.error('Select a Unit first.');
+      return;
+    }
+    if (!this.startDate) {
+      this.toaster.error('Select a Start Date to preview.');
+      return;
+    }
+    // No End Date in the filter → preview up to today.
+    const endDate = this.endDate || this.todayLocal();
+    if (this.startDate > endDate) {
+      this.toaster.error(
+        this.endDate ? 'Start Date cannot be after End Date.' : 'Start Date cannot be after today.',
+      );
+      return;
+    }
+
+    const request: IOrderLineWisePreviewRequest = {
+      workTypeId: this.selectedWorkTypeId,
+      unitId: Number(this.selectedUnitId),
+      businessId: Number(this.selectedBusinessId),
+      startDate: this.startDate,
+      endDate,
+      thicknessId: this.selectedThicknessId ?? 0,
+      colorId: this.selectedColorId ?? 0,
+      categoryId: this.selectedTempItemId ?? 0,
+      customerIds: this.selectedCustomerIds(),
+    };
+
+    const modalRef = this.modalService.open(COFOrderPreview, {
+      fullscreen: true,
+      windowClass: 'fullscreen-modal',
+    });
+
+    this.cofPreviewModalRef = modalRef;
+    modalRef.componentInstance.request = request;
+    modalRef.componentInstance.unitName = this.selectedUnitName;
+    modalRef.componentInstance.businessName = this.selectedBusinessName;
+
+    const clearReference = (): void => {
+      if (this.cofPreviewModalRef === modalRef) {
+        this.cofPreviewModalRef = null;
+      }
+    };
+    modalRef.result.then(clearReference, clearReference);
+  }
+
+  /** Today as yyyy-MM-dd in local time (toISOString would give the UTC date). */
+  private todayLocal(): string {
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${now.getFullYear()}-${month}-${day}`;
+  }
+
+  private closeCOFPreview(): void {
+    this.cofPreviewModalRef?.close();
+    this.cofPreviewModalRef = null;
+  }
+
+  get selectedUnitName(): string {
+    return this.units?.find((unit) => unit.Id === this.selectedUnitId)?.Name ?? '';
+  }
+
+  get selectedBusinessName(): string {
+    return this.businesses?.find((business) => business.Id === this.selectedBusinessId)?.Name ?? '';
+  }
+
+  clearCOFFilters(): void {
+    this.selectedThicknessId = null;
+    this.selectedColorId = null;
+    this.selectedTempItemId = null;
+    this.resetCustomerFilter();
+  }
+
+  private loadCOFFilters(): void {
+    if (this.selectedWorkTypeCode !== 'COF') {
+      return;
+    }
+
+    if (this.startDate && this.endDate && this.startDate > this.endDate) {
+      return;
+    }
+
+    const dateKey = `${this.startDate}|${this.endDate}`;
+
+    if (this.cofFiltersDateKey === dateKey) {
+      return;
+    }
+
+    this.cofFiltersRequestCancel$.next();
+    this.cofFiltersDateKey = dateKey;
+
+    this.GetCOFThickness();
+    this.GetCOFColor();
+    this.GetCOFTempItem();
+  }
+
+  private resetCOFFilters(): void {
+    this.clearCOFFilters();
+    this.startDate = this.getLocalDate(-1);
+    this.endDate = this.getLocalDate();
+
+    this.appliedCOFFilters = {
+      thicknessId: 0,
+      colorId: 0,
+      tempItemId: 0,
+      startDate: this.selectedWorkTypeCode === 'COF' ? this.startDate : '',
+      endDate: this.selectedWorkTypeCode === 'COF' ? this.endDate : '',
+      customerIds: [],
+    };
+
+    this.cofFiltersDebouncing.set(false);
+    this.cofFiltersDateKey = null;
+    this.thicknesses.set([]);
+    this.colors.set([]);
+    this.tempItems.set([]);
+  }
+
+
+
 
   GetBusinessList(): void {
     // Businesses belong to a unit: no unit, no call.
@@ -221,7 +627,8 @@ export class DeliveryOrders
     );
   }
 
-  toggleSelection(item: IDeliveryOrder, event: Event): void {
+  toggleSelection(row: Record<string, DynamicCellValue>, event: Event): void {
+    const item = this.toDeliveryOrder(row);
     const checkbox = event.target as HTMLInputElement;
     const isChecked = checkbox.checked;
 
@@ -253,7 +660,7 @@ export class DeliveryOrders
 
   toggleAll(event: Event): void {
     const checkbox = event.target as HTMLInputElement;
-    const currentPageItems = this.paginatedItems();
+    const currentPageItems = this.paginatedItems().map(row => this.toDeliveryOrder(row));
     const currentSelection = this.selectedDeliveryOrders();
 
     if (checkbox.checked) {
@@ -377,13 +784,56 @@ export class DeliveryOrders
     );
   }
 
-  openView(order: IDeliveryOrder): void {
-    this.OrderForView.set(order);
-    this.viewOpen.set(true);
+
+  private toDeliveryOrder(row: Record<string, DynamicCellValue>): IDeliveryOrder {
+    return {
+      SOID: row['SOID'],
+      Code: row['Code'],
+      CreatedDate: row['CreatedDate'],
+      ReqDeliveryDate: row['ReqDeliveryDate'],
+      Unit: row['Unit'],
+      Business: row['Business'],
+      CustomerName: row['CustomerName'],
+      TotalQuantity: row['TotalQuantity'],
+    };
+  }
+
+  isDateColumn(sqlType: string): boolean {
+    const type = sqlType.split('(')[0].toLowerCase();
+    return ['date', 'datetime', 'datetime2', 'smalldatetime', 'datetimeoffset'].includes(type);
+  }
+
+  isTextColumn(sqlType: string): boolean {
+    const type = sqlType.split('(')[0].toLowerCase();
+    return ['char', 'varchar', 'nchar', 'nvarchar', 'text', 'ntext'].includes(type);
+  }
+
+  openView(row: Record<string, DynamicCellValue>): void {
+    if (this.viewModalRef) return;
+
+    const modalRef = this.modalService.open(DeliveryOrderView, {
+      fullscreen: true,
+      windowClass: 'fullscreen-modal',
+    });
+
+    this.viewModalRef = modalRef;
+    modalRef.componentInstance.fullscreen = true;
+    modalRef.componentInstance.soid = row['SOID'];
+    modalRef.componentInstance.workTypeCode = this.selectedWorkTypeCode;
+    modalRef.componentInstance.isOpen = true;
+
+    const clearReference = (): void => {
+      if (this.viewModalRef === modalRef) {
+        this.viewModalRef = null;
+      }
+    };
+
+    modalRef.result.then(clearReference, clearReference);
   }
 
   closeView(): void {
-    this.viewOpen.set(false);
+    this.viewModalRef?.close();
+    this.viewModalRef = null;
   }
 
   /** Builds the body shared by PreviewMerge and MergeDOs. */
@@ -422,7 +872,8 @@ export class DeliveryOrders
     }
 
     this.mergePreviewPolicyName.set(
-      this.mergePolicies().find((p) => p.Id === mergePolicyId)?.Name ?? null,
+      this.mergePolicies().find((p) => Number(p.Id) === Number(mergePolicyId))
+        ?.Name ?? null,
     );
     this.mergePreviewRequest.set(request);
   }
@@ -573,11 +1024,20 @@ export class DeliveryOrders
   }
 
   ngOnDestroy(): void {
+    this.closeView();
+    this.closeCOFPreview();
     this.workTypeChange$.next();
     this.workTypeChange$.complete();
     this.mergePolicyRequest$.complete();
-
     this.destroy$.next();
     this.destroy$.complete();
+
+    this.customerSearchCancel$.next();
+    this.customerSearchCancel$.complete();
+    this.customerSearch$.complete();
+
+    this.cofFiltersRequestCancel$.next();
+    this.cofFiltersRequestCancel$.complete();
+    this.cofDateChange$.complete();
   }
 }

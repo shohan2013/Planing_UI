@@ -22,8 +22,7 @@ import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { RequisitionService } from 'src/app/core/services/Requisition/requisition.service';
 import { getDocumentStatusClass } from 'src/app/core/model/document-status';
 
-import { requisitionRemainingBadgeStyle, requisitionTotalRemainingBadgeStyle } from 'src/app/shared/utils/requisition-quantity-badge.styles';
-
+import { requisitionRemainingBadgeStyle, requisitionRemainingDisplayValue, requisitionTotalRemainingBadgeStyle, requisitionTotalRemainingDisplayValue } from 'src/app/shared/utils/requisition-quantity-badge.styles';
 type ViewModalState = 'loading' | 'ready' | 'failed';
 
 @Component({
@@ -50,6 +49,8 @@ export class RequisitionViewModalComponent implements OnInit {
   
       readonly requisitionRemainingBadgeStyle = requisitionRemainingBadgeStyle;
       readonly requisitionTotalRemainingBadgeStyle = requisitionTotalRemainingBadgeStyle;
+      readonly requisitionRemainingDisplayValue = requisitionRemainingDisplayValue;
+      readonly requisitionTotalRemainingDisplayValue = requisitionTotalRemainingDisplayValue;
 
 
   readonly lineSearch = signal('');

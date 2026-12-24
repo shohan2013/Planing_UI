@@ -75,6 +75,8 @@ export interface IMachineScheduleContext {
   hiddenJobIds?: number[];
   /** Unsaved Planning Desk jobs on these machines, shown alongside the API's jobs. */
   deskJobs?: IMachineJob[];
+  /** Fills in the edited plan's own saved jobs from its lines (missing product, size...). */
+  describeJob?: (job: IMachineJob) => IMachineJob;
 }
 
 /** A slot picked in the schedule dialog ("Use this slot"); local yyyy-MM-ddTHH:mm. */

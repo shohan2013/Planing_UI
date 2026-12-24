@@ -1,5 +1,5 @@
 <form class="pvp-filters" (ngSubmit)="onApply()">
-  <div class="pvp-field pvp-field--xs">
+  <div class="pvp-field pvp-field--unit">
     <label class="pvp-label" for="pvpUnit">Unit</label>
     <ng-select
       labelForId="pvpUnit"
@@ -16,7 +16,7 @@
     ></ng-select>
   </div>
 
-  <div class="pvp-field pvp-field--xs">
+  <div class="pvp-field pvp-field--business">
     <label class="pvp-label" for="pvpBusiness">Business</label>
     <ng-select
       labelForId="pvpBusiness"
@@ -77,14 +77,14 @@
       class="pvp-select pvp-select--search"
       [items]="deliveryOrders()"
       bindLabel="Name"
-      [placeholder]="canPickDeliveryOrder() ? 'Type to search DO / Req' : 'Select unit first'"
+      [placeholder]="canPickDeliveryOrder() ? 'DO / Req' : 'Select unit first'"
       [minTermLength]="1"
       [readonly]="!canPickDeliveryOrder()"
       [typeahead]="deliveryOrderTypeahead"
       [loading]="deliveryOrdersLoading()"
       loadingText="Searching DO / Req..."
-      typeToSearchText="Type a DO / Req no. prefix"
-      notFoundText="No DO / Req match"
+      typeToSearchText="Start with DO or Re"
+      [notFoundText]="deliveryOrderEmptyText(deliveryOrderSelect.searchTerm)"
       [ngModel]="selectedDeliveryOrder()"
       [compareWith]="compareById"
       (change)="onDeliveryOrderChange($event)"
@@ -102,14 +102,53 @@
     </ng-select>
   </div>
 
+  <!-- Production Plan No.: searched within the selected unit (and business, if chosen). -->
+  <div class="pvp-field pvp-field--pp">
+    <label class="pvp-label" for="pvpPp" title="Production Plan No."
+      >PP No</label
+    >
+    <ng-select
+      #planSelect
+      labelForId="pvpPp"
+      name="productionPlan"
+      class="pvp-select pvp-select--search pvp-select--pp"
+      [title]="selectedPlan()?.Name ?? 'Production Plan No.'"
+      [items]="plans()"
+      bindLabel="Name"
+      [placeholder]="canPickPlan() ? 'PP No.' : 'Select unit first'"
+      [minTermLength]="1"
+      [readonly]="!canPickPlan()"
+      [typeahead]="planTypeahead"
+      [loading]="plansLoading()"
+      loadingText="Searching PP..."
+      typeToSearchText="Start with PP"
+      [notFoundText]="planEmptyText(planSelect.searchTerm)"
+      [ngModel]="selectedPlan()"
+      [compareWith]="compareById"
+      (change)="onPlanChange($event)"
+      (close)="onPlanClose()"
+      (blur)="onSearchBoxBlur(planSelect)"
+    >
+      <ng-template ng-option-tmp let-item="item" let-search="searchTerm">
+        @let part = splitMatch(item.Name ?? '', search);
+        <span class="pvp-option" [title]="item.Name"
+          >{{ part.before }}@if (part.match) {<mark class="pvp-option__match"
+            >{{ part.match }}</mark
+          >}{{ part.after }}</span
+        >
+      </ng-template>
+    </ng-select>
+  </div>
+
   <!-- Item: searched by typed prefix within the selected unit (Common/ItemList). -->
-  <!-- <div class="pvp-field pvp-field--lg">
+  <div class="pvp-field pvp-field--item">
     <label class="pvp-label" for="pvpItem">Item</label>
     <ng-select
       #itemSelect
       labelForId="pvpItem"
       name="item"
-      class="pvp-select pvp-select--search"
+      class="pvp-select pvp-select--search pvp-select--item"
+      [title]="selectedItem()?.Name ?? ''"
       [items]="items()"
       bindLabel="Name"
       [placeholder]="canPickItem() ? 'Type to search item code or name' : 'Select unit first'"
@@ -127,14 +166,17 @@
       (blur)="onSearchBoxBlur(itemSelect)"
     >
       <ng-template ng-option-tmp let-item="item" let-search="searchTerm">
-        @let name = item.Name ?? '';
-        @let matched = prefixLength(name, search);
-        <span class="pvp-option" [title]="name">@if (matched) {<mark class="pvp-option__match">{{ name.slice(0, matched) }}</mark>}{{ name.slice(matched) }}</span>
+        @let name = item.Name ?? ''; @let matched = prefixLength(name, search);
+        <span class="pvp-option" [title]="name"
+          >@if (matched) {<mark class="pvp-option__match"
+            >{{ name.slice(0, matched) }}</mark
+          >}{{ name.slice(matched) }}</span
+        >
       </ng-template>
     </ng-select>
-  </div> -->
+  </div>
 
-  <div class="pvp-field pvp-field--sm">
+  <div class="pvp-field pvp-field--date">
     <span class="pvp-label">Order Date From</span>
     <app-date-time-input
       class="pvp-date"
@@ -146,7 +188,7 @@
     />
   </div>
 
-  <div class="pvp-field pvp-field--sm">
+  <div class="pvp-field pvp-field--date">
     <span class="pvp-label">Order Date To</span>
     <app-date-time-input
       class="pvp-date"
@@ -159,7 +201,7 @@
     />
   </div>
 
-  <div class="pvp-field pvp-field--sm">
+  <div class="pvp-field pvp-field--status">
     <label class="pvp-label" for="pvpStatus">Status</label>
     <ng-select
       labelForId="pvpStatus"
@@ -179,22 +221,27 @@
     <button
       type="submit"
       class="btn btn-success btn-shadow pvp-btn"
+      title="Apply"
+      aria-label="Apply"
       [disabled]="loading() || !draft().UnitId"
     >
       @if (loading()) {
       <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
       } @else {
       <i class="fas fa-search"></i>
-      } Apply
+      }
+      <span class="pvp-btn__text">Apply</span>
     </button>
     <button
       type="button"
       class="btn btn-secondary pvp-btn"
+      title="Reset"
+      aria-label="Reset"
       (click)="reset.emit()"
       [disabled]="loading() || !units().length"
     >
       <i class="fas fa-redo-alt"></i>
-      Reset
+      <span class="pvp-btn__text">Reset</span>
     </button>
   </div>
 </form>

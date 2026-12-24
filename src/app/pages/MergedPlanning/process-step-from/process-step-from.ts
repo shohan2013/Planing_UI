@@ -61,6 +61,9 @@ export class ProcessStepFrom implements OnInit, OnChanges, IMachineAvailabilityH
    */
   @Input() excludeJobId: number | null = null;
 
+  /** The card is part of the plan being edited (see IMachineAvailabilityHost.partOfPlan). */
+  @Input() partOfPlan = false;
+
   @Output() formValueChange = new EventEmitter<IProcessStepInput | null>();
   /** Machine availability of this card's slot, so the parent can block saving while busy. */
   @Output() availabilityChange = new EventEmitter<MachineAvailabilityState>();

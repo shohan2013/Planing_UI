@@ -2,40 +2,37 @@ export const GlobalConstant = {
   API_END_POINTS: {
     LOGIN: 'Login/Login',
     LOGOUT: 'Logout/Logout',
-
     PermissionByEnroll: 'Permission/menupermission',
     PermissionByType: 'Permission/permissionbytype',
 
-  /*===========================MENU===================================== */
+    /*===========================MENU===================================== */
     Menu: 'Menu',
     getMenuById: 'Menu/menu',
     addMenu: 'Menu',
     updateMenu: 'Menu',
     deleteMenu: 'Menu',
 
-  /*===========================SUB MENU===================================== */
+    /*===========================SUB MENU===================================== */
     SubMenu: 'SubMenu',
     getSubMenuById: 'SubMenu/submenu',
     addSubMenu: 'SubMenu',
     updateSubMenu: 'SubMenu',
     deleteSubMenu: 'SubMenu',
 
-  /*===========================MATRIX===================================== */
+    /*===========================MATRIX===================================== */
     ApproveMatrix: 'ApproveMatrix',
     ProvideApproveMatrix: 'ApproveMatrix/updateApproveMatrixPermission',
-
     ApproveMatrixGroup: 'ApprovalMatrixGroup',
 
-  /*===========================REQUISITION===================================== */
-
-   Item: 'Requisition/ItemList',
-
-
+    /*===========================REQUISITION===================================== */
     addRequisition: 'Requisition/save',
     getRequisition: 'Requisition',
     getRequisitionLines: 'Requisition/GetLinesByReqId',
     updateRequisition: 'Requisition/update', // edit header
     deleteRequisition: 'Requisition/Delete',
+
+    SalesStockAssessment: 'Requisition/SalesStockAssessment',
+    RequisitionItemMetrics: 'Requisition/ItemMetrics',
 
     //Edit Lines
     addRequisitionLines: 'Requisition/AddLines',
@@ -55,19 +52,19 @@ export const GlobalConstant = {
     ItemDimentionGrade: 'Requisition/ItemDimentionGrade',
     bulkRequisitionItems: 'Requisition/BulkItems',
 
-
- /*===========================REQUISITION APPROVAL===================================== */
+    /*===========================REQUISITION APPROVAL===================================== */
     RequisitionApproval: 'RequisitionApproval/GetData',
     RequisitionApprovalDetails: 'RequisitionApproval/GetDetails',
-
     //Line Request Approval
     acceptRequisitionLineRequest: 'RequisitionApproval/AcceptRequest',
     rejectRequisitionLineRequest: 'RequisitionApproval/RejectRequest',
+    RequisitionSingleItemSearch: 'Requisition/ItemList',
+    RequisitionNotificationEligibility:
+      'RequisitionApproval/NotificationEligibility',
+    RequisitionRequestNotifications:
+      'RequisitionApproval/GetRequestNotifications',
 
-    RequisitionNotificationEligibility: 'RequisitionApproval/NotificationEligibility',
-    RequisitionRequestNotifications: 'RequisitionApproval/GetRequestNotifications',
-    
-  /*===========================COMMON===================================== */
+    /*===========================COMMON===================================== */
     Common: 'Common',
     modules: 'Common/modules',
     menus: 'Common/menus',
@@ -84,11 +81,10 @@ export const GlobalConstant = {
     warehousesList: 'Common/WarehouseList',
     ProductType: 'Common/ProductTypeList',
     getFGTypes: 'Common/FGTypes',
-   
     LatestStockQty: 'Common/LatestStockQty',
     StockQuantity: 'Common/StockQty',
     SalesQuantity: 'Common/GetSalesQty',
-    RequisitionItemNames: 'Common/RequisitionItemNames',
+    Item: 'Common/ItemList',
     UOM: 'Common/UOMList',
     PlannerUoM: 'Common/PlannerUoM',
     DocumentStatus: 'Common/DocumentStatusList',
@@ -100,22 +96,31 @@ export const GlobalConstant = {
     Customers: 'Common/GetCustomerUnitWise',
     MachineUtilization: 'MachineDashboard/GetMachineUtilization',
     PlanningVsProductionDeliveryOrders: 'Common/GetDeliveryOrders',
+    PlanningVsProductionPlans: 'Common/GetProductionPlans',
     PlanningVsProductionOverview: 'PlanningVsProduction/GetOverview',
-    PlanningVsProductionOverviewTotals: 'PlanningVsProduction/GetOverviewTotals',
+    PlanningVsProductionOverviewTotals:
+      'PlanningVsProduction/GetOverviewTotals',
     PlanningVsProductionOverviewItems: 'PlanningVsProduction/GetOverviewItems',
-    PlanningVsProductionOverviewExport: 'PlanningVsProduction/GetOverviewExport',
+    PlanningVsProductionOverviewExport:
+      'PlanningVsProduction/GetOverviewExport',
     WorkType: 'Common/WorkType',
-
     AcceptProcess: 'Common/AcceptProcess',
     RejectProcess: 'Common/RejectProcess',
 
-  /*===========================ROLE===================================== */
+    GetCustomerList: 'Common/GetCustomerList',
+
+    //== Glass
+
+    GetCOFThickness: 'Common/GetCOFThickness',
+    GetCOFColor: 'Common/GetCOFColor',
+    GetCOFTempItem: 'Common/GetCOFTempItem',
+
+    /*===========================ROLE===================================== */
 
     activeRoles: 'Common/ActiveRoles',
     assignRole: 'Role/Assign',
     terminateRoleView: 'Role/TerminateView',
     terminateRole: 'Role/Terminate',
-
     getRolePermissions: 'RolePermission',
     rolePermissionMatrix: 'RolePermission/Matrix',
     viewRolePermission: 'RolePermission/View',
@@ -123,7 +128,7 @@ export const GlobalConstant = {
     updateRolePermission: 'RolePermission',
     deleteRolePermission: 'RolePermission/Delete',
 
-  /*==============================MasterConfiguration====================================*/
+    /*==============================MasterConfiguration====================================*/
     MasterConfigurationFGs: 'MasterConfiguration/FGs',
 
     /*==============================BOM====================================*/
@@ -133,15 +138,15 @@ export const GlobalConstant = {
 
     getBoMHeaders: 'BoM/GetData',
     getBoMLines: 'BoM/GetLines',
-    
+
     deleteBoM: 'BoM/Delete',
     deleteBoMLine: 'BoM/DeleteLine',
-    
+
     getBoMItems: 'BoM/GetItems',
     getProductionMaterialUoM: 'BoM/GetProductionMaterialUoM',
 
-  /*==============================PLANNING====================================*/
-    DeliveryOrders: 'SalesOrderLanding/GetDOData',
+    /*==============================PLANNING====================================*/
+    DeliveryOrders: 'SalesOrderLanding/',
     DeliveryOrderHeader: 'SalesOrderLanding/GetDOHeaderData',
     DeliveryOrderLine: 'SalesOrderLanding/GetDOLineData',
     MergeDOs: 'MergeDeliveryOrder/MergeDOs',
@@ -155,6 +160,10 @@ export const GlobalConstant = {
     UpdatePlan: 'PlanningHistory/UpdateProductionPlan',
     MachineJobs: 'MergedPlanning/GetMachineJobs',
     MachineSchedule: 'MergedPlanning/GetMachineSchedule',
+
+    GetDynamicDODataTest: 'SalesOrderLanding/GetDynamicDODataTest',
+    GetDynamicDOLineDataTest: 'SalesOrderLanding/GetDynamicDOLineDataTest',
+    GetOrderLineWisePreview: 'SalesOrderLanding/GetOrderLineWisePreview',
   },
 
   /** SignalR hubs, relative to the API host (not under /api/). */

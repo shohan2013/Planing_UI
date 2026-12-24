@@ -13,7 +13,6 @@ import { IDropdownBind } from '../../model/Common/dropdown-bind';
 import { IBusiness } from '../../model/Common/BusinessType/BusinessType';
 import { IProductType } from '../../model/Common/ProductType/ProductType';
 import { IItem } from '../../model/Common/Items/Item';
-import { IRequisitionItemName } from '../../model/Common/RequisitionItemName/RequisitionItemName';
 import { IUOM } from '../../model/Common/UOM/UOM';
 
 import { IApproveMatrixGroup } from '../../model/Common/ApproveMatrixGroup/ApproveMatrixGroup';
@@ -34,7 +33,6 @@ import { IWareHouse } from '../../model/Common/WareHouse/WareHouse';
 import { IPlannerUoM } from '../../model/Common/UOM/PlannerUoM';
 import { IReportUrl } from '../../model/Report/ReportUrl';
 
-
 @Injectable({
   providedIn: 'root',
 })
@@ -42,10 +40,13 @@ export class CommonService {
   private readonly enroll = Number(localStorage.getItem('Enroll'));
   constructor(private http: HttpClient) {}
 
-
-
-  GetAuthorizedReportUrl(subMenuId: number, enroll: number): Observable<IReportUrl> {
-    return this.http.get<IReportUrl>( `${environment.API_URL}Common/ReportURL`, { params: { subMenuId, enroll } }, );
+  GetAuthorizedReportUrl(
+    subMenuId: number,
+    enroll: number,
+  ): Observable<IReportUrl> {
+    return this.http.get<IReportUrl>(`${environment.API_URL}Common/ReportURL`, {
+      params: { subMenuId, enroll },
+    });
   }
 
   GetEmpData(enroll: string): Observable<IEmpViewInfo[]> {
@@ -94,7 +95,7 @@ export class CommonService {
     const enroll = Number(localStorage.getItem('Enroll'));
     return this.http.get<IUnit[]>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.units}`,
-      { params: { enroll } }
+      { params: { enroll } },
     );
   }
 
@@ -124,14 +125,6 @@ export class CommonService {
   GetItemList(unitId: number, searchText: string): Observable<IItem[]> {
     return this.http.get<IItem[]>(
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.Item}?unitId=${unitId}&searchText=${encodeURIComponent(searchText)}`,
-    );
-  }
-  GetRequisitionItemNames(
-    model: IRequisitionItemName[],
-  ): Observable<IRequisitionItemName[]> {
-    return this.http.post<IRequisitionItemName[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.RequisitionItemNames}`,
-      model,
     );
   }
 
@@ -278,4 +271,37 @@ export class CommonService {
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.getFGTypes}`,
     );
   }
+
+
+
+  GetCustomerList(unitId: number, searchText: string): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCustomerList}?unitId=${unitId}&searchText=${encodeURIComponent(searchText)}`,
+    );
+  }
+
+  //== Glass
+
+  GetCOFThickness(startDate: string, endDate: string): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFThickness}?StartDate=${startDate}&EndDate=${endDate}`,
+    );
+  }
+
+  GetCOFColor(startDate: string, endDate: string): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFColor}?StartDate=${startDate}&EndDate=${endDate}`,
+    );
+  }
+
+  GetCOFTempItem(startDate: string, endDate: string): Observable<IDropdownBind[]> {
+    return this.http.get<IDropdownBind[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetCOFTempItem}?StartDate=${startDate}&EndDate=${endDate}`,
+    );
+  }
+
+
+
+
+
 }

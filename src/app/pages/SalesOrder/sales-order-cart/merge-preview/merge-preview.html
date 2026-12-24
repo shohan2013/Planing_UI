@@ -46,7 +46,9 @@
       </div>
       <div class="mp-summary-item">
         <span>Unit / Business</span>
-        <strong>{{ request.Unit }} · {{ request.Business || '-' }}</strong>
+        <strong [title]="request.Unit + ' · ' + (request.Business || '-')">
+          {{ request.Unit }} · {{ request.Business || '-' }}
+        </strong>
       </div>
       <div class="mp-summary-item">
         <span>Original Lines</span>
@@ -82,7 +84,12 @@
     <!-- Result -->
     <section class="mp-section">
       <div class="mp-section-head">
-        <h6>Merge Result</h6>
+        <h6>
+          Merge Result
+          @if (groupedByLabel()) {
+          <span class="mp-grouped-by">Grouped by {{ groupedByLabel() }}</span>
+          }
+        </h6>
         @if (preview() && totalProducts() > 0) {
         <small>
           {{ totalOriginalLines() }} original line(s) →
@@ -133,84 +140,96 @@
       </div>
       } @else {
       <div class="mp-products">
-        @for (product of products(); track $index; let i = $index) {
+        @for (product of productViews(); track $index; let i = $index) {
         <div class="mp-product-card">
-          <div class="table-responsive">
+          <!-- Merged (grouped) line: columns come from GroupedLineColumns -->
+          <div class="mp-merged-head">
+            <div class="mp-merged-product">
+              <div class="mp-index">{{ i + 1 }}</div>
+              <div class="mp-product-info">
+                @if (product.titleLabel) {
+                <span class="mp-cell-label">{{ product.titleLabel }}</span>
+                }
+                <div class="mp-product-name">
+                  {{ product.title || 'Merged product ' + (i + 1) }}
+                </div>
+                <small>
+                  @if (!isEmpty(product.id)) {
+                  <span class="mp-product-id">ID: {{ product.id }}</span> ·
+                  }
+                  Merged from {{ product.lineCount }} line(s)
+                </small>
+              </div>
+            </div>
+
+            <div class="mp-merged-cells">
+              @for (cell of product.cells; track cell.col.key) {
+              <div [class]="'mp-merged-cell mp-kind-' + cell.col.kind">
+                <span class="mp-cell-label">{{ cell.col.label }}</span>
+                @switch (cell.col.kind) {
+                @case ('number') {
+                <strong class="mp-total-qty">
+                  {{ isEmpty(cell.value) ? '-' : (cell.value | number: '1.0-2') }}
+                </strong>
+                }
+                @case ('priority') {
+                <span [class]="'mp-prio ' + priorityClass(cell.value)">
+                  {{ isEmpty(cell.value) ? 'Not set' : text(cell.value) }}
+                </span>
+                }
+                @default {
+                <strong>{{ text(cell.value) }}</strong>
+                }
+                }
+              </div>
+              }
+            </div>
+          </div>
+
+          <!-- Original lines: columns come from OriginalLineColumns -->
+          @if (product.lines.length > 0) {
+          <div class="mp-lines-scroll">
             <table class="mp-lines">
-              <colgroup>
-                <col class="mp-col-code" />
-                <col />
-                <col class="mp-col-size" />
-                <col class="mp-col-qty" />
-                <col class="mp-col-uom" />
-                <col class="mp-col-prio" />
-              </colgroup>
-
-              <!-- Merged product (aligned with the item columns below) -->
-              <tbody class="mp-merged">
+              <thead>
                 <tr>
-                  <td colspan="3">
-                    <div class="mp-merged-product">
-                      <div class="mp-index">{{ i + 1 }}</div>
-                      <div class="mp-product-info">
-                        <div class="mp-product-name">
-                          {{ product.ProductName }}
-                        </div>
-                        <small>
-                          <span class="mp-product-id">ID: {{ product.ProductId }}</span>
-                          · Merged from {{ product.OriginalLines?.length ?? 0 }} line(s)
-                        </small>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="mp-col-qty">
-                    <span class="mp-cell-label">Total</span>
-                    <strong class="mp-total-qty">
-                      {{ product.TotalQuantity | number: '1.0-2' }}
-                    </strong>
-                  </td>
-                  <td class="mp-col-uom">
-                    <span class="mp-cell-label">UoM</span>
-                    <strong>{{ product.UoM || '-' }}</strong>
-                  </td>
-                  <td class="mp-col-prio">
-                    <span class="mp-cell-label">Priority</span>
-                    <span [class]="'mp-prio ' + priorityClass(product.PriorityName)">
-                      {{ product.PriorityName || 'Not set' }}
-                    </span>
-                  </td>
+                  @for (col of lineColumns(); track col.key) {
+                  <th [class]="'mp-kind-' + col.kind">{{ col.label }}</th>
+                  }
                 </tr>
-              </tbody>
-
-              <!-- Original lines -->
-              @if (product.OriginalLines?.length > 0) {
+              </thead>
               <tbody>
-                @for (line of product.OriginalLines; track line.LineId) {
+                @for (line of product.lines; track $index) {
                 <tr>
-                  <td>
-                    <span class="mp-code">{{ line.Code }}</span>
-                  </td>
-                  <td>{{ line.ProductName }}</td>
-                  <td class="mp-col-size">{{ line.Size || '-' }}</td>
-                  <td class="mp-col-qty">
-                    {{ line.Quantity | number: '1.0-2' }}
-                  </td>
-                  <td class="mp-col-uom">{{ line.UoM || '-' }}</td>
-                  <td class="mp-col-prio">
-                    @if (line.PriorityName) {
-                    <span [class]="'mp-prio mp-prio-sm ' + priorityClass(line.PriorityName)">
-                      {{ line.PriorityName }}
-                    </span>
-                    } @else {
+                  @for (col of lineColumns(); track col.key) {
+                  <td [class]="'mp-kind-' + col.kind">
+                    @if (isEmpty(line[col.key])) {
                     <span class="text-muted">-</span>
+                    } @else {
+                    @switch (col.kind) {
+                    @case ('number') {
+                    {{ line[col.key] | number: '1.0-2' }}
+                    }
+                    @case ('code') {
+                    <span class="mp-code">{{ text(line[col.key]) }}</span>
+                    }
+                    @case ('priority') {
+                    <span [class]="'mp-prio mp-prio-sm ' + priorityClass(line[col.key])">
+                      {{ text(line[col.key]) }}
+                    </span>
+                    }
+                    @default {
+                    {{ text(line[col.key]) }}
+                    }
+                    }
                     }
                   </td>
+                  }
                 </tr>
                 }
               </tbody>
-              }
             </table>
           </div>
+          }
         </div>
         }
       </div>

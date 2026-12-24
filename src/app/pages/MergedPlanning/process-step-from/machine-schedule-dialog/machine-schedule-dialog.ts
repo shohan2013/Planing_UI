@@ -185,7 +185,9 @@ export class MachineScheduleDialog {
           if (ctx.excludeJobId) hidden.delete(ctx.excludeJobId);
           this.allJobs.set(
             this.withMachine([
-              ...jobs.filter((j) => !hidden.has(j.JobId)),
+              ...jobs
+                .filter((j) => !hidden.has(j.JobId))
+                .map((j) => ctx.describeJob?.(j) ?? j),
               ...(ctx.deskJobs ?? []),
             ]),
           );

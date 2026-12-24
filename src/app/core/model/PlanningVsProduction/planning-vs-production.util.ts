@@ -1,4 +1,4 @@
-import { IPvpItemRow, IPvpOrderRow, IPvpTotals, IPvpTreeNode, PvpSortKey, PvpStatus } from './planning-vs-production.model';
+import { IOriginalPPInformation, IPvpItemRow, IPvpOrderRow, IPvpTotals, IPvpTreeNode, PvpSortKey, PvpStatus } from './planning-vs-production.model';
 
 export const EMPTY_PVP_TOTALS: IPvpTotals = {
   OrderQty: 0,
@@ -43,6 +43,11 @@ export function deriveStatus(r: IPvpItemRow): PvpStatus {
   return r.ProducedQty > 0 ? PvpStatus.InProduction : PvpStatus.FullyPlanned;
 }
 
+/** The order's production plans without repeats (one plan can cover several of its items). */
+function uniquePlans(plans: IOriginalPPInformation[] | null | undefined): IOriginalPPInformation[] {
+  return [...new Map((plans ?? []).filter((p) => p.Code).map((p) => [p.ID, p])).values()];
+}
+
 /**
  * Builds the Delivery Order (MDO / MREQ) -> Item tree: order rows from GetOverview,
  * children from the items loaded so far (an order not loaded yet has no children).
@@ -55,6 +60,8 @@ export function buildPvpTree(orders: IPvpOrderRow[], itemsByOrder: ReadonlyMap<n
     CustomerName: o.CustomerName,
     OrderId: o.DeliveryOrderId,
     ItemsLoaded: itemsByOrder.has(o.DeliveryOrderId),
+    ItemCount: itemsByOrder.get(o.DeliveryOrderId)?.length ?? o.ItemCount,
+    Plans: uniquePlans(o.OriginalPPInformation),
     OrderDate: o.OrderDate,
     ...computeTotals([o]),
     Children: (itemsByOrder.get(o.DeliveryOrderId) ?? []).map((i) => ({

@@ -1,6 +1,6 @@
 :host {
   display: block;
-  min-width: 150px;
+  min-width: var(--pvp-bar-min, 150px); // set smaller by the table on small screens
 }
 
 .pvp-progress {

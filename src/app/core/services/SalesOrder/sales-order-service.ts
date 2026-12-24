@@ -11,10 +11,16 @@ import {
   IMergeDeliveryOrderRequest,
   IMergePolicy,
   IMergePreview,
+  IOrderLineWisePreview,
+  IOrderLineWisePreviewRequest,
 } from '../../model/SalesOrder/sales-order-model';
 import { environment } from 'src/environments/environment';
 import { GlobalConstant } from '../../constants/global.constants';
 import { IApiResponse } from '../../model/Response/ApiResponse';
+import {
+  IDynamicPaginatedResponseSet,
+  IDynamicResponseSet,
+} from '../../model/Common/DynamicResponseSet/DynamicResponseSet';
 
 @Injectable({
   providedIn: 'root',
@@ -60,6 +66,81 @@ export class DeliveryOrderService {
       `${environment.API_URL}${GlobalConstant.API_END_POINTS.DeliveryOrderLine}/${SOID}?WorkTypeCode=${workTypeCode}`,
     );
   }
+
+  GetDynamicDODataTest(
+    request: ServerQueryRequest,
+    unitId: number,
+    businessId: number,
+    workTypeId: number,
+    thicknessId: number = 0,
+    colorId: number = 0,
+    tempItemId: number = 0,
+    startDate: string = '',
+    endDate: string = '',
+    customerIds: number[] = [],
+  ): Observable<IDynamicPaginatedResponseSet> {
+    const params = new HttpParams()
+      .set('GlobalSearch', request.globalSearch ?? '')
+      .set('PageIndex', request.page)
+      .set('PageSize', request.pageSize)
+      .set('UnitId', unitId)
+      .set('BusinessId', businessId)
+      .set('WorkTypeId', workTypeId)
+      .set('ThicknessId', thicknessId)
+      .set('ColorId', colorId)
+      .set('TempItemId', tempItemId)
+      .set('StartDate', startDate)
+      .set('EndDate', endDate)
+      .set('CustomerIdsJson', JSON.stringify(customerIds));
+
+    return this.http.get<IDynamicPaginatedResponseSet>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetDynamicDODataTest}`,
+      { params },
+    );
+  }
+
+  GetDynamicDOLineDataTest(
+    soIds: number[],
+    workTypeCode: string,
+  ): Observable<IDynamicResponseSet> {
+    const params = new HttpParams().set('workTypeCode', workTypeCode);
+
+    return this.http.post<IDynamicResponseSet>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetDynamicDOLineDataTest}`,
+      soIds,
+      { params },
+    );
+  }
+
+  /** GET SalesOrderLanding/GetOrderLineWisePreview: COF lines for the tempered order sheet. */
+  GetOrderLineWisePreview(
+    request: IOrderLineWisePreviewRequest,
+  ): Observable<IOrderLineWisePreview[]> {
+    let params = new HttpParams()
+      .set('workTypeId', request.workTypeId)
+      .set('unitId', request.unitId)
+      .set('businessId', request.businessId)
+      // OrderIdsJson is not sent (API default "[]"): the preview goes by the filters only.
+      .set('thicknessId', request.thicknessId)
+      .set('colorId', request.colorId)
+      .set('categoryId', request.categoryId)
+      .set('customerIdsJson', JSON.stringify(request.customerIds));
+
+    // The dates are DateOnly on the backend: an empty string fails binding, so leave them out.
+    if (request.startDate) {
+      params = params.set('startDate', request.startDate);
+    }
+    if (request.endDate) {
+      params = params.set('endDate', request.endDate);
+    }
+
+    return this.http.get<IOrderLineWisePreview[]>(
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.GetOrderLineWisePreview}`,
+      { params },
+    );
+  }
+
+  /** ===========================   Merge Orders    ====================================== */
 
   /** GET MergeDeliveryOrder/GetMergePolicies?UnitId=&BusinessId=&WorkTypeCode= */
   GetMergePolicies(

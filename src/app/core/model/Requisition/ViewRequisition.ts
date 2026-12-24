@@ -20,6 +20,7 @@ export interface IViewRequisitionHeader {
   RequestCount: number;
 }
 
+
 export interface IViewRequisitionLine {
   ID: number;
   ReqID: number;
@@ -33,18 +34,18 @@ export interface IViewRequisitionLine {
   UOMId: number;
   UOMName: string;
   Quantity: number;
-  RemainingQuantity: number | null;
-  TotalRequestedQuantity: number | null;
-  TotalRemainingQuantity: number | null;
   StockQuantity: number | null;
   SalesQuantity: number | null;
-  Count: number;
-  UnresolvedRequestCount : number;
+  UnresolvedRequestCount: number;
   RequestCount: number;
   Remarks: string | null;
   DocStatusId: number;
   IsActive: boolean;
-
+  Count: number | null;
+  TotalRequestedQuantity: number | null;
+  TotalRemainingQuantity: number | null;
+  RemainingQuantity: number | null;
+  ProducedQuantity: number | null;
   CountedRequisitions: Record<string, string>;
 }
 

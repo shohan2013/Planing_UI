@@ -79,7 +79,154 @@
       </div>
     </div>
 
-    @if (error()) {
+    @if (selectedWorkTypeCode === 'COF') {
+    <div class="row g-3 mb-3">
+      <div class="col">
+        <label class="form-label">Start Date</label>
+        <app-date-time-input
+          #startDateInput
+          [(ngModel)]="startDate"
+          (committed)="onCOFDateChange(startDateInput.malformed(), endDateInput.malformed())"
+          [enableTime]="false"
+          label="Start Date"
+        />
+      </div>
+
+      <div class="col">
+        <label class="form-label">End Date</label>
+        <app-date-time-input
+          #endDateInput
+          [(ngModel)]="endDate"
+          (committed)="onCOFDateChange(startDateInput.malformed(), endDateInput.malformed())"
+          [enableTime]="false"
+          [min]="startDate || null"
+          label="End Date"
+        />
+      </div>
+
+      <div class="col">
+        <label class="form-label">Thickness</label>
+        <ng-select
+          [items]="thicknesses()"
+          bindLabel="Name"
+          bindValue="Id"
+          [(ngModel)]="selectedThicknessId"
+          [loading]="thicknessesLoading()"
+          [disabled]="cofFiltersDebouncing() || thicknessesLoading() || startDateInput.malformed() || endDateInput.malformed() || (!!startDate && !!endDate && startDate > endDate)"
+          placeholder="All Thickness"
+          [searchable]="true"
+          [clearable]="true"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
+      </div>
+
+      <div class="col">
+        <label class="form-label">Color</label>
+        <ng-select
+          [items]="colors()"
+          bindLabel="Name"
+          bindValue="Id"
+          [(ngModel)]="selectedColorId"
+          [loading]="colorsLoading()"
+          [disabled]="cofFiltersDebouncing() || colorsLoading() || startDateInput.malformed() || endDateInput.malformed() || (!!startDate && !!endDate && startDate > endDate)"
+          placeholder="All Colors"
+          [searchable]="true"
+          [clearable]="true"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
+      </div>
+
+      <div class="col">
+        <label class="form-label">Item Category</label>
+        <ng-select
+          [items]="tempItems()"
+          bindLabel="Name"
+          bindValue="Id"
+          [(ngModel)]="selectedTempItemId"
+          [loading]="tempItemsLoading()"
+          [disabled]="cofFiltersDebouncing() || tempItemsLoading() || startDateInput.malformed() || endDateInput.malformed() || (!!startDate && !!endDate && startDate > endDate)"
+          placeholder="All Categories"
+          [searchable]="true"
+          [clearable]="true"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3 align-items-end">
+      <div class="col-lg-6 col-md-8">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <label class="form-label mb-0">Customers</label>
+          <span class="text-muted text-nowrap">
+            {{ selectedCustomers().length }} selected
+          </span>
+        </div>
+
+        <ng-select
+          [items]="customerOptions()"
+          bindLabel="Name"
+          [ngModel]="selectedCustomers()"
+          (ngModelChange)="onCustomerSelectionChange($event)"
+          [typeahead]="customerSearch$"
+          [minTermLength]="2"
+          [loading]="customerSearchLoading()"
+          [multiple]="true"
+          [closeOnSelect]="false"
+          [hideSelected]="true"
+          [searchable]="true"
+          [clearable]="true"
+          [disabled]="!selectedUnitId"
+          placeholder="Search Customers by ID or Name"
+          typeToSearchText="Enter at least 2 characters"
+          notFoundText="No matching customers"
+          dropdownPosition="bottom"
+        >
+        </ng-select>
+      </div>
+
+      <div class="col d-flex justify-content-end gap-2">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          (click)="clearCOFFilters()"
+        >
+          <i class="fa-solid fa-eraser me-1"></i>
+          Clear
+        </button>
+
+        <!-- Tooltip on the wrapper: a disabled .btn has pointer-events: none, so its own title never shows -->
+        <span
+          class="d-inline-block"
+          [attr.tabindex]="startDate ? null : 0"
+          [title]="startDate
+            ? 'Preview all orders matching the filters'
+            : 'Select a Start Date to preview'"
+        >
+          <button
+            type="button"
+            class="btn btn-outline-primary"
+            (click)="openCOFPreview()"
+            [disabled]="!selectedUnitId || !startDate"
+          >
+            <i class="fa-solid fa-eye me-1"></i>
+            Preview
+          </button>
+        </span>
+
+        <button
+          type="button"
+          class="btn btn-success"
+          (click)="applyCOFFilters()"
+        >
+          <i class="fa-solid fa-filter me-1"></i>
+          Apply
+        </button>
+      </div>
+    </div>
+    } @if (error()) {
     <div
       class="alert alert-danger d-flex justify-content-between align-items-center"
     >
@@ -91,7 +238,7 @@
     }
 
     <div class="table-responsive">
-      <table class="custom-table">
+      <table class="custom-table" [style.--col-count]="visibleColumns().length">
         <thead>
           <tr>
             <th class="g-sl-column">
@@ -101,21 +248,18 @@
                 (change)="toggleAll($event)"
               />
             </th>
-            <th class="text-nowrap">
-              {{ selectedWorkTypeCode === 'REQ' ? 'REQUISITION CODE' : 'DO CODE'
-              }}
+            @for (column of visibleColumns(); track column.Key) {
+            <!-- <th
+              class="text-nowrap"
+              [class.g-fit-column]="column.Key === 'Unit' || column.Key === 'Business'"
+              style="--g-col-min: 110px"
+            >
+              {{ column.DisplayName }}
+            </th> -->
+            <th style="white-space: pre-line; overflow: visible; text-overflow: clip;">
+              {{ column.DisplayName }}
             </th>
-            <th>CREATED DATE</th>
-            <th class="g-fit-column" style="--g-col-min: 110px">UNIT</th>
-            <th class="g-fit-column" style="--g-col-min: 110px">BUSINESS</th>
-            @if (selectedWorkTypeCode !== 'REQ') {
-            <th>CUSTOMER NAME</th>
             }
-            <th>TOTAL QUANTITY</th>
-            <th class="text-nowrap">
-              {{ selectedWorkTypeCode === 'REQ' ? 'REQUEST REQUISITION DATE' :
-              'REQUEST DELIVERY DATE' }}
-            </th>
             <th class="g-action-column">ACTION</th>
           </tr>
         </thead>
@@ -126,8 +270,8 @@
           <tr>
             <!-- <td colspan="10" class="text-center py-4"> -->
             <td
-              [attr.colspan]="selectedWorkTypeCode === 'REQ' ? 8 : 9"
-              class="text-center py-5"
+              [attr.colspan]="tableColspan()"
+              class="text-center py-5 g-empty-cell"
             >
               <span
                 class="spinner-border spinner-border-sm me-2"
@@ -143,7 +287,7 @@
           <tr>
             <!-- <td colspan="10" class="text-center py-4"> -->
             <td
-              [attr.colspan]="selectedWorkTypeCode === 'REQ' ? 8 : 9"
+              [attr.colspan]="visibleColumns().length + 2"
               class="text-center py-5"
             >
               <i class="fas fa-folder-open fa-4x text-secondary mb-3"></i>
@@ -161,28 +305,27 @@
                 (change)="toggleSelection(item, $event)"
               />
             </td>
-            <td>{{item.Code}}</td>
-            <td>
-              <div class="g-truncate" [title]="item.CreatedDate | dateTime">
-                {{item.CreatedDate | dateTime}}
-              </div>
-            </td>
 
-            <td>{{ item.Unit }}</td>
-            <td>{{ item.Business }}</td>
-            @if (selectedWorkTypeCode !== 'REQ') {
+            @for (column of visibleColumns(); track column.Key) {
             <td>
-              <div class="g-truncate" [title]="item.CustomerName">
-                {{ item.CustomerName }}
+              @if (isDateColumn(column.SqlType)) {
+              <div class="g-truncate" [title]="item[column.Key] | date: 'dd MMM yyyy'">
+                {{ item[column.Key] | date: 'dd MMM yyyy' }}
               </div>
+              } @else if (column.Key === 'Code') {
+              <div class="order-code">
+                {{ item[column.Key] }}
+              </div>
+              } @else if (isTextColumn(column.SqlType)) {
+              <div
+                class="g-scrollable-text md"
+                [title]="item[column.Key] || ''"
+              >
+                {{ item[column.Key] || '-' }}
+              </div>
+              } @else { {{ item[column.Key] }} }
             </td>
             }
-            <td>{{ item.TotalQuantity }}</td>
-            <td>
-              <div class="g-truncate" [title]="item.ReqDeliveryDate | dateTime">
-                {{item.ReqDeliveryDate | dateTime}}
-              </div>
-            </td>
 
             <!-- <td>
                       {{ item.Header.UPDATEDBY }}
@@ -286,11 +429,4 @@
   (confirm)="confirmMerge($event)"
   (closePreview)="closeMergePreview()"
 ></app-merge-preview>
-} @if(viewOpen() && OrderForView()){
-<app-delivery-order-view
-  [isOpen]="viewOpen()"
-  [soid]="OrderForView()?.SOID"
-  [workTypeCode]="selectedWorkTypeCode"
-  (closeView)="closeView()"
-></app-delivery-order-view>
 }

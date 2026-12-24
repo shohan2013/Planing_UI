@@ -1,0 +1,324 @@
+@if (request) {
+<div class="op-modal" role="dialog" aria-modal="true" aria-labelledby="op-title">
+  <!-- =====================================================
+     Header
+     ===================================================== -->
+  <div class="op-header">
+    <div class="op-title-section">
+      <div class="op-title-icon">
+        <i class="fa-solid fa-list-check"></i>
+      </div>
+
+      <div>
+        <h5 id="op-title">Tempered Order Preview</h5>
+        <div class="op-subtitle">All orders matching the filters</div>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="op-close-btn"
+      (click)="close()"
+      title="Close"
+      aria-label="Close"
+    >
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+
+  <!-- =====================================================
+     Body
+     ===================================================== -->
+  <div class="op-body">
+    <!-- ===================================================
+       Preview Information
+       =================================================== -->
+    <section class="op-section">
+      <div class="section-heading">
+        <div class="section-heading-icon">
+          <i class="fa-solid fa-circle-info"></i>
+        </div>
+
+        <div>
+          <h6>Preview Information</h6>
+          <span>Filters used to build this sheet</span>
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <span class="info-label">Unit</span>
+          <strong class="info-value highlight">{{ unitName || '-' }}</strong>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">Business</span>
+          <strong class="info-value">{{ businessName || 'All Business' }}</strong>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">Date Range</span>
+          <strong class="info-value">
+            <i class="fa-regular fa-calendar-days"></i>
+            {{ dateRangeLabel }}
+          </strong>
+        </div>
+
+        <div class="info-item">
+          <span class="info-label">Customers</span>
+          <strong class="info-value">{{ customerFilterLabel }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+       Summary
+       =================================================== -->
+    <section class="op-summary">
+      <div class="summary-item">
+        <div class="summary-icon">
+          <i class="fa-solid fa-users"></i>
+        </div>
+        <div>
+          <span>Customers</span>
+          <strong>{{ isLoading() ? '-' : groups().length }}</strong>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="summary-item">
+        <div class="summary-icon">
+          <i class="fa-solid fa-file-lines"></i>
+        </div>
+        <div>
+          <span>COF Orders</span>
+          <strong>{{ isLoading() ? '-' : orderCount() }}</strong>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="summary-item">
+        <div class="summary-icon amount-icon">
+          <i class="fa-solid fa-boxes-stacked"></i>
+        </div>
+        <div>
+          <span>Total PCS</span>
+          <strong>{{ isLoading() ? '-' : (grandTotal().pcs | number: '1.0-0') }}</strong>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="summary-item">
+        <div class="summary-icon amount-icon">
+          <i class="fa-solid fa-ruler-combined"></i>
+        </div>
+        <div>
+          <span>Total Actual SFT</span>
+          <strong>{{ isLoading() ? '-' : (grandTotal().sft | number: '1.2-2') }}</strong>
+        </div>
+      </div>
+
+      <div class="summary-divider"></div>
+
+      <div class="summary-item">
+        <div class="summary-icon amount-icon">
+          <i class="fa-solid fa-scale-balanced"></i>
+        </div>
+        <div>
+          <span>Total Weight (MT)</span>
+          <strong>{{ isLoading() ? '-' : (grandTotal().weight | number: '1.4-4') }}</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================
+       Order Lines
+       =================================================== -->
+    <section class="op-section op-lines-section">
+      <div class="op-lines-head">
+        <div class="section-heading">
+          <div class="section-heading-icon">
+            <i class="fa-solid fa-list"></i>
+          </div>
+
+          <div>
+            <h6>Order Lines</h6>
+            <span>
+              Grouped by customer and COF · SFT and weight are line totals (per piece × PCS)
+            </span>
+          </div>
+        </div>
+
+        <div class="input-group input-group-sm op-search">
+          <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input
+            type="text"
+            class="form-control"
+            placeholder="Search customer, customer ID or COF No"
+            [value]="search()"
+            (input)="onSearchInput($event)"
+            [disabled]="isLoading() || !!error()"
+          />
+        </div>
+      </div>
+
+      @if (isLoading()) {
+      <div class="loading-container">
+        <span class="spinner-border me-2" aria-hidden="true"></span>
+        <span class="loading-text">Loading Order Lines...</span>
+      </div>
+      } @else if (error()) {
+      <div class="no-lines">
+        <div class="no-lines-icon">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h6>{{ error() }}</h6>
+        <p>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadPreview()">
+            Retry
+          </button>
+        </p>
+      </div>
+      } @else if (groups().length === 0) {
+      <div class="no-lines">
+        <div class="no-lines-icon">
+          <i class="fa-solid fa-box-open"></i>
+        </div>
+        <h6>No Order Lines</h6>
+        <p>
+          {{ search() ? 'No lines match your search.' : 'No order lines found for these filters.' }}
+        </p>
+      </div>
+      } @else {
+      <div class="op-sheet-wrap">
+        <div class="cof-sheet" #sheet>
+          <!-- Shown only on the printed copy -->
+          <div class="cof-sheet-head">
+            <h2>{{ unitName || 'Tempered Order' }}</h2>
+            <h3>Tempered Order{{ businessName ? ' · ' + businessName : '' }}</h3>
+            <p>{{ dateRangeLabel }} · Generated {{ generatedOn.toLocaleString() }}</p>
+          </div>
+
+          <table class="cof-table">
+            <colgroup>
+              <col class="col-customer" />
+              <col class="col-code" />
+              <col class="col-color" />
+              <col class="col-item" />
+              <col class="col-thickness" />
+              <col class="col-inch" />
+              <col class="col-mm" />
+              <col class="col-pcs" />
+              <col class="col-sft" />
+              <col class="col-weight" />
+            </colgroup>
+
+            <thead>
+              <tr>
+                <th rowspan="2">Customer Name</th>
+                <th rowspan="2">COF No</th>
+                <th rowspan="2">Color</th>
+                <th rowspan="2">Item</th>
+                <th rowspan="2">Thickness</th>
+                <th colspan="5">Measurement</th>
+              </tr>
+              <tr>
+                <th>Actual Size (Inch)</th>
+                <th>Actual Size (MM)</th>
+                <th>PCS</th>
+                <th>Actual SFT</th>
+                <th>Actual Weight MT</th>
+              </tr>
+            </thead>
+
+            @for (group of groups(); track group.customerId) {
+            <tbody class="cof-customer">
+              @for (row of group.rows; track row.line.Id) {
+              <tr>
+                @if (row.customerSpan) {
+                <td class="cof-customer-cell" [attr.rowspan]="row.customerSpan">
+                  <div class="cof-customer-name">{{ group.customerName || 'Unnamed customer' }}</div>
+                  <small>ID: {{ group.customerId }}</small>
+                </td>
+                }
+                @if (row.orderSpan) {
+                <td class="cof-code-cell" [attr.rowspan]="row.orderSpan">
+                  <div class="cof-code">{{ row.line.Code }}</div>
+                  <small>{{ row.orderSpan }} line(s)</small>
+                </td>
+                }
+                <td>{{ row.line.ColorName }}</td>
+                <td>{{ row.line.TemperedItemName }}</td>
+                <td class="center">{{ row.line.ThicknessName }}</td>
+                <td class="center">{{ row.line.ActualSizeInch }}</td>
+                <td class="center">{{ row.line.ActualSizeMM }}</td>
+                <td class="num">{{ row.line.PCS | number: '1.0-0' }}</td>
+                <td class="num">
+                  {{ row.sft | number: '1.2-2' }}
+                  @if (row.line.PCS > 1) {
+                  <small class="cof-piece">{{ row.pieceSft | number: '1.2-2' }} / pc</small>
+                  }
+                </td>
+                <td class="num">{{ row.weight | number: '1.4-4' }}</td>
+              </tr>
+              }
+
+              <tr class="cof-subtotal">
+                <td colspan="7" class="num">
+                  Total{{ group.orderCount > 1 ? ' (' + group.orderCount + ' COFs)' : '' }}:
+                </td>
+                <td class="num">{{ group.pcs | number: '1.0-0' }}</td>
+                <td class="num">{{ group.sft | number: '1.2-2' }}</td>
+                <td class="num">{{ group.weight | number: '1.4-4' }}</td>
+              </tr>
+            </tbody>
+            }
+
+            <tfoot>
+              <tr class="cof-grand">
+                <td colspan="7" class="num">
+                  Grand Total · {{ groups().length }} customer(s), {{ orderCount() }} COF(s):
+                </td>
+                <td class="num">{{ grandTotal().pcs | number: '1.0-0' }}</td>
+                <td class="num">{{ grandTotal().sft | number: '1.2-2' }}</td>
+                <td class="num">{{ grandTotal().weight | number: '1.4-4' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+      }
+    </section>
+  </div>
+
+  <!-- =====================================================
+     Footer
+     ===================================================== -->
+  <div class="op-footer">
+    <div class="footer-info">
+      <i class="fa-solid fa-circle-info"></i>
+      <span>{{ lineCount() }} line(s) · {{ dateRangeLabel }}</span>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button
+        type="button"
+        class="btn btn-success footer-btn"
+        (click)="print()"
+        [disabled]="isLoading() || !!error() || groups().length === 0"
+      >
+        <i class="fa-solid fa-print me-1"></i>
+        Print
+      </button>
+
+      <button type="button" class="btn btn-secondary footer-btn" (click)="close()">
+        <i class="fa-solid fa-xmark me-1"></i>
+        Close
+      </button>
+    </div>
+  </div>
+</div>
+}

@@ -1,19 +1,22 @@
 import {
   Component,
+  computed,
   EventEmitter,
   Input,
   OnChanges,
   OnDestroy,
+  OnInit,
+  Optional,
   Output,
   signal,
   SimpleChanges,
 } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { Subject, takeUntil } from 'rxjs';
-import {
-  IDeliveryOrder,
-  IDeliveryOrderLine,
-} from 'src/app/core/model/SalesOrder/sales-order-model';
+import { IDeliveryOrder } from 'src/app/core/model/SalesOrder/sales-order-model';
+import { IDynamicResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
+ import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
+
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
 import { DateTimePipe } from '../../../shared/pipes/date-time-pipe';
 
@@ -28,7 +31,8 @@ import { DateTimePipe } from '../../../shared/pipes/date-time-pipe';
   templateUrl: './sales-order-view.html',
   styleUrl: './sales-order-view.scss',
 })
-export class DeliveryOrderView implements OnChanges, OnDestroy {
+export class DeliveryOrderView implements OnInit, OnChanges, OnDestroy {
+  @Input() fullscreen = false;
   @Input() isOpen = false;
   @Input() soid: number | null = null;
   @Input() workTypeCode = 'DO';
@@ -42,22 +46,39 @@ export class DeliveryOrderView implements OnChanges, OnDestroy {
   headerLoading = signal(false);
   headerError = signal(false);
 
-  lines = signal<IDeliveryOrderLine[]>([]);
+  lineResult = signal<IDynamicResponseSet | null>(null);
   isLoading = signal(false);
+  viewLinesError = signal(false);
 
-  constructor(private deliveryOrderService: DeliveryOrderService) {}
+  readonly visibleLineColumns = computed(() =>
+    (this.lineResult()?.Columns ?? []).filter(column => !!column.DisplayName),
+  );
+
+  constructor(private deliveryOrderService: DeliveryOrderService, @Optional() private activeModal: NgbActiveModal | null) {}
 
   /** Header total; falls back to the sum of the lines. */
   get totalQuantity(): number {
     const total = this.header()?.TotalQuantity;
-    if (total != null) {
-      return total;
+    if (total != null) return total;
+
+    return (this.lineResult()?.Rows ?? []).reduce((sum, row) => {
+      return sum + (this.quantityValue(row['Quantity']) ?? 0);
+    }, 0);
+  }
+
+  quantityValue(value: unknown): number | null {
+    return typeof value === 'number' ? value : null;
+  }
+
+  ngOnInit(): void {
+    if (this.fullscreen && this.soid) {
+      this.GetOrderHeader();
+      this.GetOrderDetails();
     }
-    return this.lines().reduce((sum, line) => sum + (line.Quantity ?? 0), 0);
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if ((changes['soid'] || changes['workTypeCode']) && this.soid) {
+    if (!this.fullscreen && (changes['soid'] || changes['workTypeCode']) && this.soid) {
       this.reload$.next();
       this.GetOrderHeader();
       this.GetOrderDetails();
@@ -89,26 +110,32 @@ export class DeliveryOrderView implements OnChanges, OnDestroy {
 
   GetOrderDetails(): void {
     if (!this.soid) return;
-    this.lines.set([]);
+    this.lineResult.set(null);
+    this.viewLinesError.set(false);
     this.isLoading.set(true);
 
     this.deliveryOrderService
-      .GetDeliveryOrdersDetails(this.soid, this.workTypeCode)
+      .GetDynamicDOLineDataTest([this.soid], this.workTypeCode)
       .pipe(takeUntil(this.reload$), takeUntil(this.destroy$))
       .subscribe({
         next: (data) => {
-          this.lines.set(data ?? []);
+          this.lineResult.set(data);
           this.isLoading.set(false);
         },
         error: () => {
-          this.lines.set([]);
+          this.lineResult.set(null);
+          this.viewLinesError.set(true);
           this.isLoading.set(false);
         },
       });
   }
 
   close(): void {
-    this.closeView.emit();
+    if (this.fullscreen && this.activeModal) {
+      this.activeModal.close();
+    } else {
+      this.closeView.emit();
+    }
   }
 
   ngOnDestroy(): void {

@@ -8,9 +8,7 @@
       [style.animation-delay.ms]="bumped()[card.key] ? 0 : i * 60"
       (animationend)="onBumpEnd(card.key, $event)"
     >
-      <div class="pvp-kpi__icon">
-        <i class="fas" [class]="'fas ' + card.icon"></i>
-      </div>
+      <div class="pvp-kpi__ring" [style.--pct]="card.percent" aria-hidden="true"></div>
       <div class="pvp-kpi__body">
         <div class="pvp-kpi__title">{{ card.title }}</div>
         @if (loading()) {
@@ -24,7 +22,6 @@
           {{ card.percent | number: '1.0-1' }}%{{ card.key === 'OrderQty' ? '' : ' of Order' }}
         </div>
       </div>
-      <div class="pvp-kpi__ring" [style.--pct]="card.percent"></div>
     </div>
   }
 </div>

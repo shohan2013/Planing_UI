@@ -17,8 +17,7 @@ import { EMPTY_PVP_TOTALS } from 'src/app/core/model/PlanningVsProduction/planni
 interface IKpiCard {
   key: keyof IPvpTotals;
   title: string;
-  icon: string;
-  tone: 'blue' | 'green' | 'violet' | 'amber' | 'red';
+  tone: 'blue' | 'green' | 'purple' | 'amber' | 'red';
   danger?: boolean;
   percent: number;
 }
@@ -48,11 +47,11 @@ export class PvpKpiCards {
     const t = this.totals();
     const ofOrder = (v: number) => (t.OrderQty > 0 ? (v / t.OrderQty) * 100 : 0);
     return [
-      { key: 'OrderQty', title: 'Total Order Qty', icon: 'fa-clipboard-list', tone: 'blue', percent: t.OrderQty > 0 ? 100 : 0 },
-      { key: 'PlannedQty', title: 'Total Planned Qty', icon: 'fa-calendar-check', tone: 'green', percent: ofOrder(t.PlannedQty) },
-      { key: 'ProducedQty', title: 'Total Produced Qty', icon: 'fa-cogs', tone: 'violet', percent: ofOrder(t.ProducedQty) },
-      { key: 'PendingProduction', title: 'Pending Production', icon: 'fa-industry', tone: 'amber', danger: true, percent: ofOrder(t.PendingProduction) },
-      { key: 'RemainToPlan', title: 'Remain To Plan', icon: 'fa-list-ul', tone: 'red', danger: true, percent: ofOrder(t.RemainToPlan) },
+      { key: 'OrderQty', title: 'Total Order Qty', tone: 'purple', percent: t.OrderQty > 0 ? 100 : 0 },
+      { key: 'PlannedQty', title: 'Total Planned Qty', tone: 'blue', percent: ofOrder(t.PlannedQty) },
+      { key: 'ProducedQty', title: 'Total Produced Qty', tone: 'green', percent: ofOrder(t.ProducedQty) },
+      { key: 'PendingProduction', title: 'Pending Production', tone: 'amber', danger: true, percent: ofOrder(t.PendingProduction) },
+      { key: 'RemainToPlan', title: 'Remain To Plan', tone: 'red', danger: true, percent: ofOrder(t.RemainToPlan) },
     ];
   });
 

@@ -113,14 +113,14 @@
         @for (policy of policies; track policy.Id) {
         <label
           class="policy-option"
-          [class.selected]="selectedPolicyId() === policy.Id"
+          [class.selected]="selectedPolicy?.Id === policy.Id"
           [class.disabled]="isMerging"
         >
           <input
             type="radio"
             name="mergePolicy"
             [value]="policy.Id"
-            [checked]="selectedPolicyId() === policy.Id"
+            [checked]="selectedPolicy?.Id === policy.Id"
             [disabled]="isMerging"
             (change)="selectPolicy(policy.Id)"
           />
@@ -153,11 +153,13 @@
         role="status"
         aria-hidden="true"
       ></span>
-      Merging... } @else {
+      Merging... } @else if (selectedPolicy) {
       <i class="fa-solid fa-eye me-2"></i>
-      Preview Merge @if (selectedPolicy) {
-      <span class="merge-btn-policy">· {{ selectedPolicy.Name }}</span>
-      } }
+      <span>Preview Merge</span>
+      } @else {
+      <i class="fa-solid fa-list-check me-2"></i>
+      <span>Select a Merge Policy</span>
+      }
     </button>
 
     @if (mergeBlockedReason) {
