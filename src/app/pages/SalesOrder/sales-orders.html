@@ -83,21 +83,24 @@
     <div class="row g-3 mb-3">
       <div class="col">
         <label class="form-label">Start Date</label>
-        <input
-          type="date"
-          class="form-control"
+        <app-date-time-input
+          #startDateInput
           [(ngModel)]="startDate"
-          [attr.max]="endDate || null"
+          (committed)="onCOFDateChange(startDateInput.malformed(), endDateInput.malformed())"
+          [enableTime]="false"
+          label="Start Date"
         />
       </div>
 
       <div class="col">
         <label class="form-label">End Date</label>
-        <input
-          type="date"
-          class="form-control"
+        <app-date-time-input
+          #endDateInput
           [(ngModel)]="endDate"
-          [attr.min]="startDate || null"
+          (committed)="onCOFDateChange(startDateInput.malformed(), endDateInput.malformed())"
+          [enableTime]="false"
+          [min]="startDate || null"
+          label="End Date"
         />
       </div>
 
@@ -108,6 +111,8 @@
           bindLabel="Name"
           bindValue="Id"
           [(ngModel)]="selectedThicknessId"
+          [loading]="thicknessesLoading()"
+          [disabled]="cofFiltersDebouncing() || thicknessesLoading() || startDateInput.malformed() || endDateInput.malformed() || (!!startDate && !!endDate && startDate > endDate)"
           placeholder="All Thickness"
           [searchable]="true"
           [clearable]="true"
@@ -123,6 +128,8 @@
           bindLabel="Name"
           bindValue="Id"
           [(ngModel)]="selectedColorId"
+          [loading]="colorsLoading()"
+          [disabled]="cofFiltersDebouncing() || colorsLoading() || startDateInput.malformed() || endDateInput.malformed() || (!!startDate && !!endDate && startDate > endDate)"
           placeholder="All Colors"
           [searchable]="true"
           [clearable]="true"
@@ -138,6 +145,8 @@
           bindLabel="Name"
           bindValue="Id"
           [(ngModel)]="selectedTempItemId"
+          [loading]="tempItemsLoading()"
+          [disabled]="cofFiltersDebouncing() || tempItemsLoading() || startDateInput.malformed() || endDateInput.malformed() || (!!startDate && !!endDate && startDate > endDate)"
           placeholder="All Categories"
           [searchable]="true"
           [clearable]="true"
@@ -240,11 +249,14 @@
               />
             </th>
             @for (column of visibleColumns(); track column.Key) {
-            <th
+            <!-- <th
               class="text-nowrap"
               [class.g-fit-column]="column.Key === 'Unit' || column.Key === 'Business'"
               style="--g-col-min: 110px"
             >
+              {{ column.DisplayName }}
+            </th> -->
+            <th style="white-space: pre-line; overflow: visible; text-overflow: clip;">
               {{ column.DisplayName }}
             </th>
             }
@@ -297,8 +309,12 @@
             @for (column of visibleColumns(); track column.Key) {
             <td>
               @if (isDateColumn(column.SqlType)) {
-              <div class="g-truncate" [title]="item[column.Key] | dateTime">
-                {{ item[column.Key] | dateTime }}
+              <div class="g-truncate" [title]="item[column.Key] | date: 'dd MMM yyyy'">
+                {{ item[column.Key] | date: 'dd MMM yyyy' }}
+              </div>
+              } @else if (column.Key === 'Code') {
+              <div class="order-code">
+                {{ item[column.Key] }}
               </div>
               } @else if (isTextColumn(column.SqlType)) {
               <div

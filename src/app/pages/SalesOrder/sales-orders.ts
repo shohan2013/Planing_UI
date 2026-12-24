@@ -27,7 +27,7 @@ import { ServerSideFilteredPaginatedComponent } from 'src/app/core/server-side-f
 import { CommonService } from 'src/app/core/services/Common/CommonService';
 import { DeliveryOrderService } from 'src/app/core/services/SalesOrder/sales-order-service';
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
-import { DateTimePipe } from 'src/app/shared/pipes/date-time-pipe';
+import { DatePipe } from '@angular/common';
 import { DeliveryOrdersCart } from './sales-order-cart/sales-orders-cart';
 import { DeliveryOrderView } from './sales-order-view/sales-order-view';
 import { MergePreview } from './sales-order-cart/merge-preview/merge-preview';
@@ -35,14 +35,16 @@ import { COFOrderPreview } from './cof-order-preview/cof-order-preview';
 import { ToastrService } from 'ngx-toastr';
 
 import { DynamicCellValue, IDynamicResponseColumn, IDynamicPaginatedResponseSet } from 'src/app/core/model/Common/DynamicResponseSet/DynamicResponseSet';
+import { DateTimeInput } from 'src/app/shared/date-time-input/date-time-input';
 
 @Component({
   selector: 'app-delivery-orders',
   standalone: true,
   imports: [
     FormsModule,
+    DatePipe,
     NgSelectModule,
-    DateTimePipe,
+    DateTimeInput,
     PaginationComponent,
     DeliveryOrdersCart,
     MergePreview,
@@ -72,18 +74,27 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   colors = signal<IDropdownBind[]>([]);
   tempItems = signal<IDropdownBind[]>([]);
 
+  thicknessesLoading = signal(false);
+  colorsLoading = signal(false);
+  tempItemsLoading = signal(false);
+
+  private readonly cofDateChange$ = new Subject<void>();
+  private readonly cofFiltersRequestCancel$ = new Subject<void>();
+  private cofFiltersDateKey: string | null = null;
+  cofFiltersDebouncing = signal(false);
+
   selectedThicknessId: number | null = null;
   selectedColorId: number | null = null;
   selectedTempItemId: number | null = null;
-  startDate = '';
-  endDate = '';
+  startDate = this.getLocalDate(-1);
+  endDate = this.getLocalDate();
 
   private appliedCOFFilters = {
     thicknessId: 0,
     colorId: 0,
     tempItemId: 0,
-    startDate: '',
-    endDate: '',
+    startDate: this.startDate,
+    endDate: this.endDate,
     customerIds: [] as number[],
   };
 
@@ -146,6 +157,7 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
 
   ngOnInit(): void {
     this.initializeCustomerSearch();
+    this.initializeCOFDateChange();
     this.GetWorkTypes();
     this.GetUnitList();
   }
@@ -232,30 +244,129 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
         this.cdr.markForCheck();
       });
   }
+
+
+  private initializeCOFDateChange(): void {
+    this.cofDateChange$
+      .pipe(
+        debounceTime(800),
+        takeUntil(this.destroy$),
+      )
+      .subscribe(() => {
+        if (this.cofFiltersDebouncing()) {
+          this.cofFiltersDebouncing.set(false);
+          this.loadCOFFilters();
+        }
+      });
+  }
+
+  onCOFDateChange(startMalformed: boolean, endMalformed: boolean): void {
+    if (startMalformed || endMalformed || (this.startDate && this.endDate && this.startDate > this.endDate)) {
+      this.cofFiltersRequestCancel$.next();
+      this.cofFiltersDateKey = null;
+      this.cofFiltersDebouncing.set(false);
+      return;
+    }
+
+    const dateKey = `${this.startDate}|${this.endDate}`;
+
+    if (this.cofFiltersDateKey === dateKey) {
+      return;
+    }
+
+    this.cofFiltersRequestCancel$.next();
+    this.cofFiltersDateKey = null;
+    this.cofFiltersDebouncing.set(true);
+    this.cofDateChange$.next();
+  }
+
   GetCOFThickness(): void {
-    this.commonService.GetCOFThickness()
-      .pipe(takeUntil(this.workTypeChange$), takeUntil(this.destroy$))
+    this.thicknessesLoading.set(true);
+
+    this.commonService.GetCOFThickness(this.startDate, this.endDate)
+      .pipe(
+        takeUntil(this.cofFiltersRequestCancel$),
+        takeUntil(this.workTypeChange$),
+        takeUntil(this.destroy$),
+        finalize(() => this.thicknessesLoading.set(false)),
+      )
       .subscribe({
-        next: data => this.thicknesses.set(data),
-        error: () => this.toaster.error('Unable to load thicknesses.'),
+        next: data => {
+          this.thicknesses.set(data ?? []);
+
+          if (!this.thicknesses().some(item => item.Id === this.selectedThicknessId)) {
+            this.selectedThicknessId = null;
+          }
+
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cofFiltersDateKey = null;
+          this.thicknesses.set([]);
+          this.selectedThicknessId = null;
+          this.toaster.error('Unable to load thicknesses.');
+          this.cdr.markForCheck();
+        },
       });
   }
 
   GetCOFColor(): void {
-    this.commonService.GetCOFColor()
-      .pipe(takeUntil(this.workTypeChange$), takeUntil(this.destroy$))
+    this.colorsLoading.set(true);
+
+    this.commonService.GetCOFColor(this.startDate, this.endDate)
+      .pipe(
+        takeUntil(this.cofFiltersRequestCancel$),
+        takeUntil(this.workTypeChange$),
+        takeUntil(this.destroy$),
+        finalize(() => this.colorsLoading.set(false)),
+      )
       .subscribe({
-        next: data => this.colors.set(data),
-        error: () => this.toaster.error('Unable to load colors.'),
+        next: data => {
+          this.colors.set(data ?? []);
+
+          if (!this.colors().some(item => item.Id === this.selectedColorId)) {
+            this.selectedColorId = null;
+          }
+
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cofFiltersDateKey = null;
+          this.colors.set([]);
+          this.selectedColorId = null;
+          this.toaster.error('Unable to load colors.');
+          this.cdr.markForCheck();
+        },
       });
   }
 
   GetCOFTempItem(): void {
-    this.commonService.GetCOFTempItem()
-      .pipe(takeUntil(this.workTypeChange$), takeUntil(this.destroy$))
+    this.tempItemsLoading.set(true);
+
+    this.commonService.GetCOFTempItem(this.startDate, this.endDate)
+      .pipe(
+        takeUntil(this.cofFiltersRequestCancel$),
+        takeUntil(this.workTypeChange$),
+        takeUntil(this.destroy$),
+        finalize(() => this.tempItemsLoading.set(false)),
+      )
       .subscribe({
-        next: data => this.tempItems.set(data),
-        error: () => this.toaster.error('Unable to load categories.'),
+        next: data => {
+          this.tempItems.set(data ?? []);
+
+          if (!this.tempItems().some(item => item.Id === this.selectedTempItemId)) {
+            this.selectedTempItemId = null;
+          }
+
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.cofFiltersDateKey = null;
+          this.tempItems.set([]);
+          this.selectedTempItemId = null;
+          this.toaster.error('Unable to load categories.');
+          this.cdr.markForCheck();
+        },
       });
   }
 
@@ -306,6 +417,13 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
     this.customerResults.set([]);
     this.selectedCustomers.set([]);
     this.customerSearchLoading.set(false);
+  }
+
+
+  private getLocalDate(dayOffset = 0): string {
+    const date = new Date();
+    date.setDate(date.getDate() + dayOffset);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 
   applyCOFFilters(): void {
@@ -406,27 +524,44 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
   }
 
   private loadCOFFilters(): void {
-    if (this.selectedWorkTypeCode === 'COF') {
-      this.GetCOFThickness();
-      this.GetCOFColor();
-      this.GetCOFTempItem();
+    if (this.selectedWorkTypeCode !== 'COF') {
+      return;
     }
+
+    if (this.startDate && this.endDate && this.startDate > this.endDate) {
+      return;
+    }
+
+    const dateKey = `${this.startDate}|${this.endDate}`;
+
+    if (this.cofFiltersDateKey === dateKey) {
+      return;
+    }
+
+    this.cofFiltersRequestCancel$.next();
+    this.cofFiltersDateKey = dateKey;
+
+    this.GetCOFThickness();
+    this.GetCOFColor();
+    this.GetCOFTempItem();
   }
 
   private resetCOFFilters(): void {
     this.clearCOFFilters();
-    this.startDate = '';
-    this.endDate = '';
+    this.startDate = this.getLocalDate(-1);
+    this.endDate = this.getLocalDate();
 
     this.appliedCOFFilters = {
       thicknessId: 0,
       colorId: 0,
       tempItemId: 0,
-      startDate: '',
-      endDate: '',
+      startDate: this.selectedWorkTypeCode === 'COF' ? this.startDate : '',
+      endDate: this.selectedWorkTypeCode === 'COF' ? this.endDate : '',
       customerIds: [],
     };
 
+    this.cofFiltersDebouncing.set(false);
+    this.cofFiltersDateKey = null;
     this.thicknesses.set([]);
     this.colors.set([]);
     this.tempItems.set([]);
@@ -900,5 +1035,9 @@ export class DeliveryOrders extends ServerSideFilteredPaginatedComponent<Record<
     this.customerSearchCancel$.next();
     this.customerSearchCancel$.complete();
     this.customerSearch$.complete();
+
+    this.cofFiltersRequestCancel$.next();
+    this.cofFiltersRequestCancel$.complete();
+    this.cofDateChange$.complete();
   }
 }
