@@ -35,6 +35,8 @@ export interface IProductionPlanLine {
   UOMId: number;
   UOM: string | null;
   Size: string | null;
+  ThicknessId: number | null;
+  CategoryId: number | null;
   Quantity: number;
   TakenQuantity: number;
   AdvanceProductionQuantity: number | null;

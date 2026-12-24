@@ -220,9 +220,13 @@ export class CommonService {
   GetBusinessConfigure(
     unitId: Number,
     BusinessesId: Number,
+    categoryId?: number | null,
   ): Observable<IBusinessFlowForPlanning[]> {
+    // CategoryId is only sent when known.
+    const category = categoryId ? `&CategoryId=${categoryId}` : '';
+
     return this.http.get<IBusinessFlowForPlanning[]>(
-      `${environment.API_URL}${GlobalConstant.API_END_POINTS.ProductionStepsForPlanning}?UnitId=${unitId}&BusinessId=${BusinessesId}`,
+      `${environment.API_URL}${GlobalConstant.API_END_POINTS.ProductionStepsForPlanning}?UnitId=${unitId}&BusinessId=${BusinessesId}${category}`,
     );
   }
 

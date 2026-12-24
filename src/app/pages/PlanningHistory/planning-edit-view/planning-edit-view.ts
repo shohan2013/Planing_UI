@@ -17,7 +17,10 @@ import { PlanningHistoryServices } from 'src/app/core/services/PlanningHistory/p
 import { IPriority } from 'src/app/core/model/Common/Priority/Priority';
 import { IRecipe } from 'src/app/core/model/Common/Recipe/Recipe';
 import { IMachine } from 'src/app/core/model/Common/Machine/machine';
-import { IBusinessFlowForPlanning } from 'src/app/core/model/Common/BusinessFlow/production-steps-model';
+import {
+  EMPTY_LINE_STEPS,
+  ILineSteps,
+} from 'src/app/core/model/Common/BusinessFlow/production-steps-model';
 import {
   IPlanningHistory,
   IPlanningHistoryDetails,
@@ -46,14 +49,14 @@ import { IApiResponse } from 'src/app/core/model/Response/ApiResponse';
 @Component({
   selector: 'app-planning-edit-view',
   standalone: true,
-  imports: [
-    DateTimePipe,
-    ItemPlanningFields,
-    PlanningProcessSteps,
-  ],
+  imports: [DateTimePipe, ItemPlanningFields, PlanningProcessSteps],
   templateUrl: './planning-edit-view.html',
   styleUrl: './planning-edit-view.scss',
-  providers: [ItemPlanningStateService, ProcessStepStateService, DeskMachineJobsService],
+  providers: [
+    ItemPlanningStateService,
+    ProcessStepStateService,
+    DeskMachineJobsService,
+  ],
 })
 export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
   private destroy$ = new Subject<void>();
@@ -68,12 +71,11 @@ export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
   recipeVersions = signal<IRecipe[]>([]);
   /** Machines per production step, keyed by step (BusinessFlowConfigure) Id. */
   machinesByStep = signal<Record<number, IMachine[]>>({});
-  productionSteps = signal<IBusinessFlowForPlanning[]>([]);
+  /** Planning Process steps per line (they depend on its category), keyed by line Id. */
+  stepsByLine = signal<Record<number, ILineSteps>>({});
 
   isLoading = signal(false);
   loadError = signal(false);
-  stepsLoading = signal(false);
-  stepsLoadError = signal(false);
   isSaving = signal(false);
 
   constructor(
@@ -130,7 +132,8 @@ export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
           this.header.set(data.Header);
           this.lines.set(data.Lines);
           this.deskMachineJobs.setLines(data.Lines, data.Header?.PPNO ?? null);
-          this.loadProductionSteps();
+          this.stepsByLine.set({});
+          data.Lines.forEach((line) => this.loadProductionSteps(line));
           this.loadMachinesForSavedSteps();
           this.loadRecipes();
           this.isLoading.set(false);
@@ -142,26 +145,30 @@ export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
       });
   }
 
-  loadProductionSteps(): void {
+  /** Loads the Planning Process steps of one line, by its category. */
+  loadProductionSteps(line: IPlanningHistoryLine): void {
     const header = this.header();
     if (!header?.UnitId || !header?.BusinessId) return;
 
-    this.stepsLoading.set(true);
-    this.stepsLoadError.set(false);
+    this.setLineSteps(line.Id, { steps: [], loading: true, error: false });
 
     this.commonService
-      .GetBusinessConfigure(header.UnitId, header.BusinessId)
+      .GetBusinessConfigure(header.UnitId, header.BusinessId, line.CategoryId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (data) => {
-          this.productionSteps.set(data);
-          this.stepsLoading.set(false);
-        },
-        error: () => {
-          this.stepsLoading.set(false);
-          this.stepsLoadError.set(true);
-        },
+        next: (steps) =>
+          this.setLineSteps(line.Id, { steps, loading: false, error: false }),
+        error: () =>
+          this.setLineSteps(line.Id, { steps: [], loading: false, error: true }),
       });
+  }
+
+  private setLineSteps(lineId: number, state: ILineSteps): void {
+    this.stepsByLine.update((map) => ({ ...map, [lineId]: state }));
+  }
+
+  productionStepsFor(lineId: number): ILineSteps {
+    return this.stepsByLine()[lineId] ?? EMPTY_LINE_STEPS;
   }
 
   /** Step Ids whose machines are loaded or currently loading. */
@@ -292,7 +299,9 @@ export class PlanningEditView implements OnInit, OnChanges, OnDestroy {
   }
 
   /** Machine availability of each step card, keyed `${lineId}|${stepId}`. */
-  private stepAvailability = signal<Record<string, MachineAvailabilityState>>({});
+  private stepAvailability = signal<Record<string, MachineAvailabilityState>>(
+    {},
+  );
 
   onStepAvailability(
     lineId: number,

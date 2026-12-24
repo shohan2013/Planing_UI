@@ -25,7 +25,10 @@ import {
   IMergedPlanningDetails,
   IMergedPlanningLine,
 } from 'src/app/core/model/MergedPlanning/merged-planning-model';
-import { IBusinessFlowForPlanning } from 'src/app/core/model/Common/BusinessFlow/production-steps-model';
+import {
+  EMPTY_LINE_STEPS,
+  ILineSteps,
+} from 'src/app/core/model/Common/BusinessFlow/production-steps-model';
 import { IMachine } from 'src/app/core/model/Common/Machine/machine';
 import { IRecipe } from 'src/app/core/model/Common/Recipe/Recipe';
 import { ItemPlanningStateService } from 'src/app/core/services/MergedPlanning/item-planning-state-service';
@@ -75,10 +78,9 @@ export class MergedPlanningView implements OnInit, OnDestroy {
 
   isLoading = signal(false);
   loadError = signal(false);
-  stepsLoading = signal(false);
-  stepsLoadError = signal(false);
   isSaving = signal(false);
-  productionSteps = signal<IBusinessFlowForPlanning[]>([]);
+  /** Planning Process steps per line (they depend on its category), keyed by line Id. */
+  stepsByLine = signal<Record<number, ILineSteps>>({});
   isDragging = signal(false);
 
   constructor(
@@ -123,7 +125,7 @@ export class MergedPlanningView implements OnInit, OnDestroy {
           this.header.set(data.Header);
           this.lines.set(data.Lines);
           this.deskMachineJobs.setLines(data.Lines);
-          this.loadProductionSteps();
+          data.Lines.forEach((line) => this.loadProductionSteps(line));
           this.loadRecipe();
           this.isLoading.set(false);
         },
@@ -134,27 +136,30 @@ export class MergedPlanningView implements OnInit, OnDestroy {
       });
   }
 
-  loadProductionSteps() {
-    const currentHeader = this.header().Id;
-    if (!currentHeader) return;
+  /** Loads the Planning Process steps of one line, by its category. */
+  loadProductionSteps(line: IMergedPlanningLine): void {
+    const header = this.header();
+    if (!header?.Id) return;
 
-    this.stepsLoading.set(true);
-    this.stepsLoadError.set(false);
+    this.setLineSteps(line.Id, { steps: [], loading: true, error: false });
 
     this.commonService
-      .GetBusinessConfigure(this.header().UnitId, this.header().BusinessId)
+      .GetBusinessConfigure(header.UnitId, header.BusinessId, line.CategoryId)
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (data) => {
-          //console.log(data);
-          this.productionSteps.set(data);
-          this.stepsLoading.set(false);
-        },
-        error: () => {
-          this.stepsLoading.set(true);
-          this.stepsLoadError.set(false);
-        },
+        next: (steps) =>
+          this.setLineSteps(line.Id, { steps, loading: false, error: false }),
+        error: () =>
+          this.setLineSteps(line.Id, { steps: [], loading: false, error: true }),
       });
+  }
+
+  private setLineSteps(lineId: number, state: ILineSteps): void {
+    this.stepsByLine.update((map) => ({ ...map, [lineId]: state }));
+  }
+
+  productionStepsFor(lineId: number): ILineSteps {
+    return this.stepsByLine()[lineId] ?? EMPTY_LINE_STEPS;
   }
 
   /** Step Ids whose machines are loaded or currently loading. */
@@ -233,6 +238,8 @@ export class MergedPlanningView implements OnInit, OnDestroy {
           UOMId: line.UOMId,
           UOM: line.UOM ?? null,
           Size: line.Size ?? null,
+          ThicknessId: line.ThicknessId ?? 0,
+          CategoryId: line.CategoryId ?? 0,
           TakenQuantity: item.TakenQty,
           AdvanceProductionQuantity: item.AdvanceProductionQty ?? 0,
           RecipeVersionId: item.RecipeVersionId ?? 0,

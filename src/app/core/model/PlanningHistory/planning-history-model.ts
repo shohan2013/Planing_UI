@@ -27,7 +27,6 @@ export interface IPlanningHistoryLine {
   ProductName: string | null;
   UOMId: number;
   UOM: string | null;
-  Size: string | null;
   Quantity: number;
   PlannedQuantity: number;
   Rate: number;
@@ -36,6 +35,7 @@ export interface IPlanningHistoryLine {
   AdvanceProductionQty?: number | null;
   RecipeVersionId?: number | null;
   PriorityId?: number | null;
+  CategoryId?: number | null;
   Steps?: IPlanningHistoryStep[];
 }
 

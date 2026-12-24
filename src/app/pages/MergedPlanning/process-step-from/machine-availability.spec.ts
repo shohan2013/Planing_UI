@@ -113,30 +113,30 @@ describe('Machine availability in the plan edit view', () => {
 });
 
 describe('Desk job label', () => {
-  it('shows the item size like the API jobs do', () => {
+  it('shows the product name and step', () => {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), DeskMachineJobsService, ProcessStepStateService, ItemPlanningStateService],
     });
     const desk = TestBed.inject(DeskMachineJobsService);
-    desk.setLines([{ Id: 1, ProductName: 'Body Ball', Size: '80X80', UOM: 'SQM', Quantity: 5 }]);
+    desk.setLines([{ Id: 1, ProductName: 'Body Ball', UOM: 'SQM', Quantity: 5 }]);
     desk.setCard({ lineId: 1, stepId: 7, stepName: 'Mixing', machineIds: [5], startDate: '2030-01-01T08:00', endDate: '2030-01-01T10:00' });
-    expect(desk.jobsOnMachine(5, { lineId: 0, stepId: 0 })[0].ProductName).toBe('80X80 · Body Ball · Mixing');
+    expect(desk.jobsOnMachine(5, { lineId: 0, stepId: 0 })[0].ProductName).toBe('Body Ball · Mixing');
   });
 });
 
 describe('Saved job of the edited plan', () => {
-  it('gets its missing product, size and plan number from the plan', () => {
+  it('gets its missing product and plan number from the plan', () => {
     TestBed.configureTestingModule({
       providers: [provideZonelessChangeDetection(), DeskMachineJobsService, ProcessStepStateService, ItemPlanningStateService],
     });
     const desk = TestBed.inject(DeskMachineJobsService);
     desk.setLines(
-      [{ Id: 1, ProductName: 'Body Ball', Size: '80X80', UOM: 'SQM ', Quantity: 5, Steps: [saved(101, '08:00', '10:00')] }],
+      [{ Id: 1, ProductName: 'Body Ball', UOM: 'SQM ', Quantity: 5, Steps: [saved(101, '08:00', '10:00')] }],
       'PP-1',
     );
     const api = { JobId: 101, JobNo: '', MachineId: 5, ProductName: '', UOM: 'SQM ', PlannedQty: 1500, StartDate: '', EndDate: '' };
     expect(desk.describeSavedJob(api)).toEqual(
-      jasmine.objectContaining({ JobNo: 'PP-1', ProductName: '80X80 · Body Ball · Mixing', UOM: 'SQM', PlannedQty: 1500 }),
+      jasmine.objectContaining({ JobNo: 'PP-1', ProductName: 'Body Ball · Mixing', UOM: 'SQM', PlannedQty: 1500 }),
     );
     const other = { ...api, JobId: 999 };
     expect(desk.describeSavedJob(other)).toBe(other);

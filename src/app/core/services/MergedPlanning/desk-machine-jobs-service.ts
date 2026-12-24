@@ -19,7 +19,6 @@ export interface IDeskSavedStep {
 export interface IDeskJobLine {
   Id: number;
   ProductName: string | null;
-  Size?: string | null;
   UOM: string | null;
   Quantity: number;
   /** Saved steps of the line (edit view only). */
@@ -142,9 +141,9 @@ export class DeskMachineJobsService {
     };
   }
 
-  /** Like the API's jobs: "Size · Product", then the step. */
+  /** "Product · Step" label of a desk job. */
   private describe(line: IDeskJobLine | undefined, stepName: string | null | undefined): string {
-    return [line?.Size, line?.ProductName || 'This plan', stepName]
+    return [line?.ProductName || 'This plan', stepName]
       .map((x) => x?.trim())
       .filter((x) => !!x)
       .join(' · ');
@@ -152,7 +151,7 @@ export class DeskMachineJobsService {
 
   /**
    * An API job that is one of the edited plan's saved jobs, described from the plan's
-   * lines like the desk jobs (the API may leave its product, size or plan number empty).
+   * lines like the desk jobs (the API may leave its product or plan number empty).
    * Other jobs are returned as they are.
    */
   describeSavedJob(job: IMachineJob): IMachineJob {

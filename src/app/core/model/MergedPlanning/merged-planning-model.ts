@@ -24,6 +24,8 @@ export interface IMergedPlanningLine {
   UOMId: number;
   UOM: string | null;
   Size: string | null;
+  ThicknessId?: number | null;
+  CategoryId?: number | null;
   Quantity: number;
   PlannedQuantity: number;
   PriorityId?: number | null;

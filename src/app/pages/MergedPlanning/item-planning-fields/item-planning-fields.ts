@@ -15,6 +15,19 @@ import { IItemPlanningInput } from 'src/app/core/model/MergedPlanning/planning-p
 import { ItemPlanningStateService } from 'src/app/core/services/MergedPlanning/item-planning-state-service';
 import { ProcessStepStateService } from 'src/app/core/services/MergedPlanning/process-step-state-service';
 
+/** The line fields this form reads; merged planning and plan edit lines both have them. */
+type ItemPlanningLine = Pick<
+  IMergedPlanningLine,
+  | 'Id'
+  | 'UOM'
+  | 'Quantity'
+  | 'PlannedQuantity'
+  | 'TakenQty'
+  | 'AdvanceProductionQty'
+  | 'RecipeVersionId'
+  | 'PriorityId'
+>;
+
 @Component({
   selector: 'app-item-planning-fields',
   standalone: true,
@@ -23,15 +36,15 @@ import { ProcessStepStateService } from 'src/app/core/services/MergedPlanning/pr
   styleUrl: './item-planning-fields.scss',
 })
 export class ItemPlanningFields implements OnInit, OnChanges {
-  @Input({ required: true }) line!: IMergedPlanningLine;
+  @Input({ required: true }) line!: ItemPlanningLine;
   @Input() priorities: IPriority[] = [];
   @Input() recipeVersions: IRecipe[] = [];
   /**
-   * Subtract Planned Qty from Merged Qty before comparing with Taken Qty.
-   * On for merged planning (other plans already used that qty); off for the
-   * planning edit view, where PlannedQuantity includes the plan being edited.
+   * Set by the planning edit view, where PlannedQuantity already includes the
+   * saved Taken Qty of the plan being edited. Off for merged planning, where
+   * it only covers other plans.
    */
-  @Input() subtractPlannedQty = true;
+  @Input() plannedIncludesTaken = false;
 
   form = new FormGroup({
     takenQty: new FormControl<number | null>(null),
@@ -75,7 +88,7 @@ export class ItemPlanningFields implements OnInit, OnChanges {
       {
         takenQty: this.line.TakenQty ?? null,
         advanceProductionQty: this.line.AdvanceProductionQty ?? null,
-        recipeVersionId: this.line.RecipeVersionId ?? null,
+        recipeVersionId: this.line.RecipeVersionId || null,
         priorityId: this.line.PriorityId ?? null,
       },
       {
@@ -115,11 +128,14 @@ export class ItemPlanningFields implements OnInit, OnChanges {
 
   /**
    * Qty Taken Qty can use before the rest becomes Advance Qty:
-   * Merged Qty - Planned Qty, or just Merged Qty when subtractPlannedQty is off.
+   * Merged Qty - qty planned by other plans. When editing, this plan's saved
+   * Taken Qty is left out of Planned Qty, so Remaining Qty starts at
+   * Merged Qty - Planned Qty and then follows Taken Qty changes.
    */
   get availableQty(): number {
-    const planned = this.subtractPlannedQty ? this.plannedQty : 0;
-    return Math.max(0, this.line.Quantity - planned);
+    const ownSavedQty = this.plannedIncludesTaken ? (this.line.TakenQty ?? 0) : 0;
+    const plannedByOthers = Math.max(0, this.plannedQty - ownSavedQty);
+    return Math.max(0, this.line.Quantity - plannedByOthers);
   }
 
   /** Remaining Qty = available Qty - Taken Qty, floored at 0 for display. */

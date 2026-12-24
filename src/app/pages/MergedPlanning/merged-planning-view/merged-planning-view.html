@@ -154,11 +154,11 @@
             <div class="mpv-process-col">
               <app-production-steps
                 [line]="line"
-                [steps]="productionSteps()"
-                [isLoading]="stepsLoading()"
-                [loadError]="stepsLoadError()"
+                [steps]="productionStepsFor(line.Id).steps"
+                [isLoading]="productionStepsFor(line.Id).loading"
+                [loadError]="productionStepsFor(line.Id).error"
                 [machinesByStep]="machinesByStep()"
-                (GetSteps)="loadProductionSteps()"
+                (GetSteps)="loadProductionSteps(line)"
                 (dragStateChange)="isDragging.set($event)"
                 (stepSelected)="loadMachine($event)"
               ></app-production-steps>

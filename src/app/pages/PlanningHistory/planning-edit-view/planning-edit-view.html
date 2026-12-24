@@ -168,7 +168,7 @@
                 [line]="line"
                 [priorities]="priorities()"
                 [recipeVersions]="recipeVersions()"
-                [subtractPlannedQty]="false"
+                [plannedIncludesTaken]="true"
               ></app-item-planning-fields>
             </td>
             <td class="text-start align-top mpv-process-cell">
@@ -176,12 +176,12 @@
 
               <app-planning-process-steps
                 [lineId]="line.Id"
-                [steps]="productionSteps()"
-                [isLoading]="stepsLoading()"
-                [loadError]="stepsLoadError()"
+                [steps]="productionStepsFor(line.Id).steps"
+                [isLoading]="productionStepsFor(line.Id).loading"
+                [loadError]="productionStepsFor(line.Id).error"
                 [machinesByStep]="machinesByStep()"
                 [savedSteps]="line.Steps ?? []"
-                (GetSteps)="loadProductionSteps()"
+                (GetSteps)="loadProductionSteps(line)"
                 (stepAdded)="loadMachine($event)"
                 (stepAvailabilityChange)="onStepAvailability(line.Id, $event.stepId, $event.state)"
               ></app-planning-process-steps>
