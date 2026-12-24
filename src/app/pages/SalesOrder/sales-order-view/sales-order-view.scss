@@ -10,7 +10,7 @@ Delivery Order View Modal
 
   backdrop-filter: blur(2px);
 
-  z-index: 1060;
+  z-index: 3000;
 
   animation: doBackdropFade 0.2s ease-out;
 }
@@ -59,7 +59,7 @@ Modal
 
   border-radius: 0;
 
-  z-index: 1065;
+  z-index: 3005;
 
   display: flex;
   flex-direction: column;
