@@ -1,5 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { moveItemInArray } from '@angular/cdk/drag-drop';
+import { Subject } from 'rxjs';
 import { IProcessStepInput } from '../../model/MergedPlanning/planning-processes-model';
 
 @Injectable({
@@ -11,6 +12,10 @@ export class ProcessStepStateService {
 
   readonly processSteps = this._processSteps.asReadonly();
   readonly recentlyAddedStepIds = this._recentlyAddedStepIds.asReadonly();
+
+  private readonly _lineCleared = new Subject<number>();
+  /** Emits a line's Id when all its steps are removed (Taken Qty emptied), so its step UI can reset. */
+  readonly lineCleared$ = this._lineCleared.asObservable();
 
   updateProcessStep(step: IProcessStepInput): void {
     this._processSteps.update((steps) => {
@@ -64,6 +69,7 @@ export class ProcessStepStateService {
     this._processSteps.update((steps) =>
       steps.filter((x) => x.lineId !== lineId),
     );
+    this._lineCleared.next(lineId);
   }
 
   getStepsForLine(lineId: number): IProcessStepInput[] {

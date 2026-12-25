@@ -769,8 +769,3 @@
   }
 }
 
-
-
-::ng-deep .app-main__outer:has(app-delivery-orders-cart .do-view-modal) {
-  z-index: auto;
-}

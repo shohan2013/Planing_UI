@@ -288,14 +288,6 @@
   </div>
 </div>
 
-<!-- Original DO / Requisition view (shared component) -->
-<app-delivery-order-view
-  [isOpen]="!!originalSoid()"
-  [soid]="originalSoid()"
-  [workTypeCode]="originalWorkTypeCode()"
-  (closeView)="closeOriginalOrder()"
-></app-delivery-order-view>
-
 <!-- NEW: Merged Planning View, opened as an NgbModal via openPlanning() -
      same ng-template + modalService.open() pattern as viewRequisitionModal -->
 <ng-template #mergedPlanningViewModal let-c="close" let-d="dismiss">

@@ -3,6 +3,7 @@ import {
   EventEmitter,
   Input,
   OnChanges,
+  OnDestroy,
   Output,
   SimpleChanges,
   signal,
@@ -14,15 +15,16 @@ import {
 } from 'src/app/core/model/SalesOrder/sales-order-model';
 import { DeliveryOrderView } from '../sales-order-view/sales-order-view';
 import { DecimalPipe } from '@angular/common';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-delivery-orders-cart',
   standalone: true,
-  imports: [DateTimePipe, DeliveryOrderView, DecimalPipe],
+  imports: [DateTimePipe, DecimalPipe],
   templateUrl: './sales-orders-cart.html',
   styleUrl: './sales-orders-cart.scss',
 })
-export class DeliveryOrdersCart implements OnChanges {
+export class DeliveryOrdersCart implements OnChanges, OnDestroy {
   @Input() isOpen = false;
 
   @Input() selectedOrders: IDeliveryOrder[] = [];
@@ -44,9 +46,11 @@ export class DeliveryOrdersCart implements OnChanges {
 
   @Output() reloadPolicies = new EventEmitter<void>();
 
-  viewOpen = signal(false);
-  OrderForView = signal<IDeliveryOrder | null>(null);
   selectedPolicyId = signal<number | null>(null);
+
+  private viewModalRef: NgbModalRef | null = null;
+
+  constructor(private modalService: NgbModal) {}
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['policies']) {
@@ -137,12 +141,31 @@ export class DeliveryOrdersCart implements OnChanges {
     this.nextStep.emit(Number(policy.Id));
   }
 
+  /** Opens the order full screen, same as the sales order landing page. */
   ViewOrder(order: IDeliveryOrder): void {
-    this.OrderForView.set(order);
-    this.viewOpen.set(true);
+    if (this.viewModalRef) return;
+
+    const modalRef = this.modalService.open(DeliveryOrderView, {
+      fullscreen: true,
+      windowClass: 'fullscreen-modal',
+    });
+
+    this.viewModalRef = modalRef;
+    modalRef.componentInstance.fullscreen = true;
+    modalRef.componentInstance.soid = order.SOID;
+    modalRef.componentInstance.workTypeCode = this.workTypeCode;
+    modalRef.componentInstance.isOpen = true;
+
+    const clearReference = (): void => {
+      if (this.viewModalRef === modalRef) {
+        this.viewModalRef = null;
+      }
+    };
+
+    modalRef.result.then(clearReference, clearReference);
   }
 
-  closeView(): void {
-    this.viewOpen.set(false);
+  ngOnDestroy(): void {
+    this.viewModalRef?.close();
   }
 }

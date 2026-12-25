@@ -198,13 +198,10 @@ export class ItemPlanningFields implements OnInit, OnChanges {
 
   private updateState(): void {
     if (!this.hasValidTakenQty) {
+      // Only disable: the selected values stay for when Taken Qty is re-entered.
       if (this.form.controls.recipeVersionId.enabled) {
         this.form.controls.recipeVersionId.disable({ emitEvent: false });
         this.form.controls.priorityId.disable({ emitEvent: false });
-        this.form.patchValue(
-          { recipeVersionId: null, priorityId: null },
-          { emitEvent: false },
-        );
       }
 
       this.itemPlanningStateService.removeItem(this.line.Id);

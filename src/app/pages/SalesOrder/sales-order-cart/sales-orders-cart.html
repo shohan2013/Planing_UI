@@ -168,13 +168,4 @@
   </div>
 
 </aside>
-
-  @if(viewOpen() && OrderForView()){
-  <app-delivery-order-view
-    [isOpen]="viewOpen()"
-    [soid]="OrderForView()?.SOID"
-    [workTypeCode]="workTypeCode"
-    (closeView)="closeView()"
-  ></app-delivery-order-view>
-  }
 }

@@ -7,6 +7,7 @@ import {
   Output,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
   CdkDragEnd,
@@ -73,7 +74,16 @@ export class ProductionSteps implements OnInit {
     private commonService: CommonService,
     public processStepStateService: ProcessStepStateService,
     private itemPlanningStateService: ItemPlanningStateService,
-  ) {}
+  ) {
+    // Taken Qty was emptied: reset the process dropdown along with the planned steps.
+    this.processStepStateService.lineCleared$
+      .pipe(takeUntilDestroyed())
+      .subscribe((lineId) => {
+        if (lineId !== this.line?.Id) return;
+        this.selectedStepId.set(null);
+        this.pendingFormValue = null;
+      });
+  }
 
   get isLineReadyForPlanning(): boolean {
     if (!this.line) return false;

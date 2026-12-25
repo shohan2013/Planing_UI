@@ -11,6 +11,7 @@ import {
   SimpleChanges,
   ViewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   CdkDragDrop,
   DragDropModule,
@@ -64,7 +65,15 @@ export class PlanningProcessSteps implements OnChanges {
   constructor(
     public processStepStateService: ProcessStepStateService,
     private injector: Injector,
-  ) {}
+  ) {
+    // Taken Qty was emptied: remove the step cards along with their stored values.
+    this.processStepStateService.lineCleared$
+      .pipe(takeUntilDestroyed())
+      .subscribe((lineId) => {
+        if (lineId !== this.lineId) return;
+        this.activeStepIds().forEach((stepId) => this.removeStep(stepId));
+      });
+  }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['savedSteps'] && this.savedSteps?.length) {

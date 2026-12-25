@@ -19,7 +19,7 @@ import { MergedPlanningServices } from 'src/app/core/services/MergedPlanning/mer
 import { PaginationComponent } from 'src/app/shared/pagination/pagination.component';
 import { DateTimePipe } from 'src/app/shared/pipes/date-time-pipe';
 import { MergedPlanningView } from './merged-planning-view/merged-planning-view';
-import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
+import { NgbModal, NgbModalRef } from '@ng-bootstrap/ng-bootstrap';
 
 @Component({
   selector: 'app-merged-planning',
@@ -29,7 +29,6 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
     DateTimePipe,
     PaginationComponent,
     MergedPlanningView,
-    DeliveryOrderView,
   ],
   templateUrl: './merged-planning.html',
   styleUrl: './merged-planning.scss',
@@ -163,16 +162,29 @@ export class MergedPlanning
 
   /* ---------- Original DO / Requisition view (reuses DeliveryOrderView) ---------- */
 
-  originalSoid = signal<number | null>(null);
-  originalWorkTypeCode = signal('DO');
+  private viewModalRef: NgbModalRef | null = null;
 
   openOriginalOrder(original: IOriginalDOInformation, item: IMergedPlanningLanding): void {
-    this.originalWorkTypeCode.set(item.WorkTypeCode || 'DO');
-    this.originalSoid.set(original.ID);
-  }
+    if (this.viewModalRef) return;
 
-  closeOriginalOrder(): void {
-    this.originalSoid.set(null);
+    const modalRef = this.modalService.open(DeliveryOrderView, {
+      fullscreen: true,
+      windowClass: 'fullscreen-modal',
+    });
+
+    this.viewModalRef = modalRef;
+    modalRef.componentInstance.fullscreen = true;
+    modalRef.componentInstance.soid = original.ID;
+    modalRef.componentInstance.workTypeCode = item.WorkTypeCode || 'DO';
+    modalRef.componentInstance.isOpen = true;
+
+    const clearReference = (): void => {
+      if (this.viewModalRef === modalRef) {
+        this.viewModalRef = null;
+      }
+    };
+
+    modalRef.result.then(clearReference, clearReference);
   }
 
   openPlanning(item: IMergedPlanningLanding): void {
@@ -185,6 +197,7 @@ export class MergedPlanning
   }
 
   ngOnDestroy(): void {
+    this.viewModalRef?.close();
     this.destroy$.next();
     this.destroy$.complete();
   }
